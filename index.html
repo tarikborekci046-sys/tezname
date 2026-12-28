@@ -8,7 +8,10 @@
   <title>Tezname — Akademik Tez Atölyesi</title>
   <link rel="icon" type="image/png" href="./iibf-logo.png">
   <link rel="apple-touch-icon" href="./iibf-logo.png">
-  <link rel="stylesheet" href="./styles.css?v=5">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400;1,500&family=JetBrains+Mono:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="./styles.css?v=6">
   <script>
     (function () {
       try {
@@ -81,69 +84,91 @@
 
     <!-- ============ GENEL BAKIŞ ============ -->
     <section class="view" id="view-dashboard" data-view="dashboard">
-      <div class="page-head">
-        <p class="eyebrow">1 · Neredeyim?</p>
-        <h1 id="dashTitle">Merhaba! Tezine birlikte başlayalım</h1>
-        <p class="lead" id="dashSubtitle">Burada nerede olduğunu ve sıradaki tek adımını göreceksin. Her şey küçük adımlarla ilerler.</p>
-      </div>
 
-      <!-- Konuya özel yol haritası motoru -->
-      <div class="card topic-engine" id="topicEngineCard">
-        <div class="te-head">
-          <p class="eyebrow">Konuya Özel Yol Haritası</p>
-          <h2>Tez Konunu Yaz → Sana Özel Yol Haritanı Çıkaralım</h2>
-          <p class="muted">Konunu ya da aklındaki başlığı olduğu gibi yaz. Tezname konunu inceler, alanını ve araştırma yaklaşımını tahmin eder ve 8 adımlık, konuna özel bir yol haritası ile kaynak arama bağlantıları hazırlar. Her şey bu cihazda yapılır.</p>
+      <!-- Flagship hero + konuya özel yol haritası motoru -->
+      <div class="flagship-hero card topic-engine" id="topicEngineCard">
+        <div class="hero-atmos" aria-hidden="true"><span class="hero-orb hero-orb-a"></span><span class="hero-orb hero-orb-b"></span><span class="hero-orb hero-orb-c"></span><span class="hero-grid"></span><span class="hero-arc"></span></div>
+        <div class="hero-copy">
+          <p class="hero-crest"><span class="crest-rule" aria-hidden="true"></span><span>T.C. KSÜ · İktisadi ve İdari Bilimler Fakültesi · 1992</span></p>
+          <h1 class="hero-title">Tezini yazmak artık <em>yalnız</em> yaptığın bir iş değil.</h1>
+          <p class="hero-sub">Konunu yaz; Tezname sana özel bir yol haritası çıkarsın. Yöntem seçimi, örneklem, kaynakça ve teslim kontrolü gibi karmaşık işlerde adım adım yanında olsun.</p>
+          <p class="hero-personal"><span class="hero-personal-dot" aria-hidden="true"></span><strong id="dashTitle">Merhaba! Tezine birlikte başlayalım</strong><span class="hero-personal-sep" aria-hidden="true">·</span><span id="dashSubtitle">Burada nerede olduğunu ve sıradaki tek adımını göreceksin. Her şey küçük adımlarla ilerler.</span></p>
         </div>
-        <form class="te-form" id="topicEngineForm" autocomplete="off">
-          <label class="sr-only" for="topicEngineInput">Tez konun</label>
-          <input type="text" id="topicEngineInput" placeholder="Örn. Üniversite öğrencilerinde sosyal medya bağımlılığının akademik başarıya etkisi" maxlength="220">
-          <button type="submit" class="btn btn-gold" id="topicEngineBtn">Yol Haritamı Oluştur</button>
-        </form>
-        <div class="chip-row te-chips" id="topicEngineChips" aria-label="Örnek konular"></div>
+
+        <div class="hero-command">
+          <div class="te-head">
+            <p class="eyebrow"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3.5l1.9 5.1 5.1 1.9-5.1 1.9L12 17.5l-1.9-5.1L5 10.5l5.1-1.9L12 3.5z"/><path d="M18.5 16.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7.7-1.8z"/></svg> Konuya Özel Yol Haritası</p>
+            <h2 class="sr-only">Tez Konunu Yaz, Sana Özel Yol Haritanı Çıkaralım</h2>
+            <p class="muted sr-only">Konunu ya da aklındaki başlığı olduğu gibi yaz. Tezname konunu inceler, alanını ve araştırma yaklaşımını tahmin eder ve 8 adımlık, konuna özel bir yol haritası ile kaynak arama bağlantıları hazırlar. Her şey bu cihazda yapılır.</p>
+          </div>
+          <form class="te-form" id="topicEngineForm" autocomplete="off">
+            <label class="sr-only" for="topicEngineInput">Tez konun</label>
+            <span class="te-input-wrap">
+              <svg class="te-input-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+              <input type="text" id="topicEngineInput" placeholder="Tez konunu ya da aklındaki başlığı yaz…" maxlength="220">
+            </span>
+            <button type="submit" class="btn btn-gold" id="topicEngineBtn"><span>Yol Haritamı Oluştur</span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+          </form>
+          <div class="chip-row te-chips" id="topicEngineChips" aria-label="Örnek konular"></div>
+        </div>
         <div class="te-result" id="topicEngineResult" hidden aria-live="polite"></div>
       </div>
 
-      <div class="next-card" id="nextCard">
-        <div class="next-body">
-          <p class="next-kicker">Şimdi Yapman Gereken Tek Şey</p>
-          <h2 id="nextTitle">Başlangıç sihirbazını tamamla</h2>
-          <p id="nextText">4 kısa soruyla sana özel bir yol haritası hazırlayalım.</p>
-          <div class="next-actions">
-            <button class="btn btn-gold" id="nextActionBtn">Başlayalım</button>
-            <button class="btn btn-ghost next-secondary" id="wizardOpenBtn2">Sihirbazı yeniden aç</button>
+      <!-- Asimetrik bento: sıradaki adım + telemetri -->
+      <div class="bento-dash">
+        <div class="next-card" id="nextCard">
+          <div class="next-body">
+            <p class="next-kicker"><span class="next-kicker-dot" aria-hidden="true"></span>Şimdi Yapman Gereken Tek Şey</p>
+            <h2 id="nextTitle">Başlangıç sihirbazını tamamla</h2>
+            <p id="nextText">4 kısa soruyla sana özel bir yol haritası hazırlayalım.</p>
+            <div class="next-actions">
+              <button class="btn btn-gold" id="nextActionBtn">Başlayalım</button>
+              <button class="btn btn-ghost next-secondary" id="wizardOpenBtn2">Sihirbazı yeniden aç</button>
+            </div>
+          </div>
+          <div class="next-side">
+            <div class="next-ring" aria-hidden="true">
+              <svg viewBox="0 0 120 120" focusable="false">
+                <circle class="ring-track" cx="60" cy="60" r="52"/>
+                <circle class="ring-value" id="nextRingValue" cx="60" cy="60" r="52"/>
+              </svg>
+              <div class="next-ring-center"><strong id="nextRingLabel">%0</strong><span>ilerleme</span></div>
+            </div>
+            <span class="next-step-label" id="nextStepLabel">Adım 1 / 8</span>
+            <div class="next-progress sr-only">
+              <div class="sp-row"><span>Genel ilerleme</span><strong id="nextProgressText">%0</strong></div>
+              <div class="bar"><div class="bar-fill" id="nextProgressBar"></div></div>
+            </div>
           </div>
         </div>
-        <div class="next-side">
-          <span class="next-step-label" id="nextStepLabel">Adım 1 / 8</span>
-          <div class="next-progress">
-            <div class="sp-row"><span>Genel ilerleme</span><strong id="nextProgressText">%0</strong></div>
-            <div class="bar"><div class="bar-fill" id="nextProgressBar"></div></div>
-          </div>
-        </div>
-      </div>
 
-      <div class="kpi-grid" id="kpiGrid">
-        <article class="kpi">
-          <span class="kpi-label">Teslime Kalan Gün</span>
-          <strong class="kpi-value" id="kpiDays">—</strong>
-          <span class="kpi-note" id="kpiDaysNote">Hedef tarih girilmedi</span>
-        </article>
-        <article class="kpi">
-          <span class="kpi-label">Genel İlerleme</span>
-          <strong class="kpi-value" id="kpiProgress">%0</strong>
-          <div class="bar bar-sm"><div class="bar-fill" id="kpiProgressBar"></div></div>
-          <span class="kpi-note" id="kpiProgressNote">0 / 0 görev tamamlandı</span>
-        </article>
-        <article class="kpi">
-          <span class="kpi-label">Yazdığın Kelime</span>
-          <strong class="kpi-value" id="kpiWords">0</strong>
-          <span class="kpi-note" id="kpiWordsNote">0 bölüm</span>
-        </article>
-        <article class="kpi">
-          <span class="kpi-label">Eklediğin Kaynak</span>
-          <strong class="kpi-value" id="kpiSources">0</strong>
-          <span class="kpi-note" id="kpiSourcesNote">Kaynak listende</span>
-        </article>
+        <div class="kpi-grid" id="kpiGrid">
+          <article class="kpi kpi-days">
+            <span class="kpi-ico" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></span>
+            <span class="kpi-label">Teslime Kalan Gün</span>
+            <strong class="kpi-value" id="kpiDays">—</strong>
+            <span class="kpi-note" id="kpiDaysNote">Hedef tarih girilmedi</span>
+          </article>
+          <article class="kpi kpi-progress">
+            <span class="kpi-ico" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 19.5h16"/><path d="M7 16v-5M12 16V6.5M17 16v-8"/></svg></span>
+            <span class="kpi-label">Genel İlerleme</span>
+            <strong class="kpi-value" id="kpiProgress">%0</strong>
+            <div class="bar bar-sm"><div class="bar-fill" id="kpiProgressBar"></div></div>
+            <span class="kpi-note" id="kpiProgressNote">0 / 0 görev tamamlandı</span>
+          </article>
+          <article class="kpi kpi-words">
+            <span class="kpi-ico" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0-3-3L5 17v3z"/><path d="M13.5 6.5l3 3"/></svg></span>
+            <span class="kpi-label">Yazdığın Kelime</span>
+            <strong class="kpi-value" id="kpiWords">0</strong>
+            <span class="kpi-note" id="kpiWordsNote">0 bölüm</span>
+          </article>
+          <article class="kpi kpi-sources">
+            <span class="kpi-ico" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15.5H6.5A2.5 2.5 0 0 0 4 21V5.5z"/><path d="M4 18.5A2.5 2.5 0 0 1 6.5 16H20M8 7.5h8"/></svg></span>
+            <span class="kpi-label">Eklediğin Kaynak</span>
+            <strong class="kpi-value" id="kpiSources">0</strong>
+            <span class="kpi-note" id="kpiSourcesNote">Kaynak listende</span>
+          </article>
+        </div>
       </div>
 
       <div class="card">
@@ -266,7 +291,7 @@
       <div class="card current-topic" id="currentTopicCard" hidden>
         <p class="eyebrow">Şu anki tez konun</p>
         <h2 id="currentTopicTitle"></h2>
-        <button class="btn btn-outline btn-sm" data-goto="design">Sıradaki adım: Planla &amp; Özet Çıkar →</button>
+        <button class="btn btn-outline btn-sm" data-goto="design">Sıradaki adım: Planla &amp; Özet Çıkar <svg class="ico ico-inline" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
       </div>
     </section>
 
@@ -362,8 +387,8 @@
           <h3>İyi ve kötü parafraz örnekleri</h3>
           <div class="para-ex-grid">
             <div class="para-ex"><p class="para-ex-label">Kaynak cümle</p><p>“Uzaktan eğitim sürecinde öğrencilerin motivasyonu, öğretmenle kurulan etkileşimin niteliğine bağlı olarak değişmektedir.”</p></div>
-            <div class="para-ex bad"><p class="para-ex-label">✗ Kötü parafraz (yalnızca birkaç kelime değişmiş)</p><p>“Uzaktan eğitim döneminde öğrencilerin motivasyonu, öğretmenle kurulan etkileşimin kalitesine bağlı olarak değişmektedir.”</p><p class="muted">Kelimelerin çoğu aynı sırada duruyor; benzerlik programları bunu eşleşme olarak yakalar.</p></div>
-            <div class="para-ex good"><p class="para-ex-label">✓ İyi parafraz (yapı ve kelimeler değişmiş, kaynak belirtilmiş)</p><p>Çevrim içi derslerde öğrencinin derse olan isteği, öğretim elemanıyla ne kadar sağlıklı iletişim kurabildiğine göre farklılaşabilmektedir (Yazar, 2021).</p></div>
+            <div class="para-ex bad"><p class="para-ex-label"><svg class="ico ico-inline" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg> Kötü parafraz (yalnızca birkaç kelime değişmiş)</p><p>“Uzaktan eğitim döneminde öğrencilerin motivasyonu, öğretmenle kurulan etkileşimin kalitesine bağlı olarak değişmektedir.”</p><p class="muted">Kelimelerin çoğu aynı sırada duruyor; benzerlik programları bunu eşleşme olarak yakalar.</p></div>
+            <div class="para-ex good"><p class="para-ex-label"><svg class="ico ico-inline" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg> İyi parafraz (yapı ve kelimeler değişmiş, kaynak belirtilmiş)</p><p>Çevrim içi derslerde öğrencinin derse olan isteği, öğretim elemanıyla ne kadar sağlıklı iletişim kurabildiğine göre farklılaşabilmektedir (Yazar, 2021).</p></div>
           </div>
           <ul class="para-tips">
             <li>Cümlenin sırasını değiştir: sonucu başa, nedeni sona al.</li>
@@ -468,14 +493,14 @@
               <button type="button" data-cmd="formatBlock" data-value="h2" title="Alt başlık" aria-label="Alt başlık">B2</button>
               <button type="button" data-cmd="formatBlock" data-value="h3" title="Alt alt başlık" aria-label="Alt alt başlık">B3</button>
               <button type="button" data-cmd="formatBlock" data-value="p" title="Normal paragraf" aria-label="Normal paragraf">¶</button>
-              <button type="button" data-cmd="formatBlock" data-value="blockquote" title="Alıntı" aria-label="Alıntı">❝</button>
+              <button type="button" data-cmd="formatBlock" data-value="blockquote" title="Alıntı" aria-label="Alıntı"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9.5 7.5c-2.5.8-4 2.8-4 5.5v3.5h5V12H8c0-1.6.7-2.7 2.2-3.3l-.7-1.2zM18 7.5c-2.5.8-4 2.8-4 5.5v3.5h5V12h-2.5c0-1.6.7-2.7 2.2-3.3L18 7.5z" fill="currentColor" stroke="none"/></svg></button>
               <span class="tb-sep"></span>
-              <button type="button" data-cmd="insertUnorderedList" title="Madde işaretli liste" aria-label="Madde işaretli liste">• ≡</button>
-              <button type="button" data-cmd="insertOrderedList" title="Numaralı liste" aria-label="Numaralı liste">1. ≡</button>
+              <button type="button" data-cmd="insertUnorderedList" title="Madde işaretli liste" aria-label="Madde işaretli liste"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 6.5h11M9 12h11M9 17.5h11"/><circle cx="5" cy="6.5" r="1.1" fill="currentColor"/><circle cx="5" cy="12" r="1.1" fill="currentColor"/><circle cx="5" cy="17.5" r="1.1" fill="currentColor"/></svg></button>
+              <button type="button" data-cmd="insertOrderedList" title="Numaralı liste" aria-label="Numaralı liste"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10 6.5h10M10 12h10M10 17.5h10M4 5.2l1.3-.7v4M4 15.6c0-.8 1.8-.9 1.8.1 0 .7-1.8 1.3-1.8 2.3h2"/></svg></button>
               <span class="tb-sep"></span>
               <button type="button" data-cmd="removeFormat" title="Biçimlendirmeyi temizle" aria-label="Biçimlendirmeyi temizle">Tx</button>
               <span class="tb-sep"></span>
-              <button type="button" class="tb-cite" id="insertCiteBtn" title="Kayıtlı kaynaklarından birini seçip metin içi atıf ekle" aria-haspopup="dialog" aria-controls="citeModal">❝ Kaynak Ekle (Atıf)</button>
+              <button type="button" class="tb-cite" id="insertCiteBtn" title="Kayıtlı kaynaklarından birini seçip metin içi atıf ekle" aria-haspopup="dialog" aria-controls="citeModal"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6.5 4.5h11v15l-5.5-3.5-5.5 3.5v-15z"/><path d="M9.5 9h5"/></svg> Kaynak Ekle (Atıf)</button>
             </div>
 
             <div class="editor" id="chapterEditor" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Bölüm metni" data-placeholder="Buraya yazmaya başla ya da yukarıdaki “Taslak Başlangıç Ekle” düğmesine bas…" spellcheck="true"></div>
@@ -507,7 +532,7 @@
       <div class="card quick-import" id="quickImportCard">
         <div class="card-head">
           <div>
-            <h2>⚡ Hızlı Ekle: Kaynak Bilgilerini Otomatik Getir</h2>
+            <h2 class="h2-ico"><span class="h2-ico-badge" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M13 3L5.5 13.5H11L10 21l7.5-10.5H12L13 3z"/></svg></span>Hızlı Ekle: Kaynak Bilgilerini Otomatik Getir</h2>
             <p class="muted">Kutuları tek tek doldurmana gerek yok. DOI numarasını, dergi ISSN kodunu, kitap ISBN kodunu, makale ya da kitap adını, bir web linkini veya Google Scholar’dan kopyaladığın kaynağı yapıştır; yazar, yıl, başlık gibi bilgileri senin yerine dolduralım.</p>
           </div>
         </div>
@@ -964,7 +989,7 @@
     <div class="wizard" role="dialog" aria-modal="true" aria-labelledby="wizardTitle">
       <div class="wizard-top">
         <div class="wizard-brand"><span class="brand-logo-badge"><img src="./iibf-logo.png" alt="KSÜ İİBF Logosu" class="brand-logo" width="42" height="49"></span><span><strong>Tezname</strong><small>KSÜ İİBF · Tez Atölyesi</small></span></div>
-        <button class="icon-btn" id="wizardClose" aria-label="Sihirbazı kapat" title="Daha sonra devam et">✕</button>
+        <button class="icon-btn" id="wizardClose" aria-label="Sihirbazı kapat" title="Daha sonra devam et"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
       </div>
       <div class="wizard-progress" id="wizardProgress" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
       <div class="wizard-body" id="wizardBody"></div>
@@ -995,7 +1020,7 @@
     <div class="modal cite-modal" id="citeModal" role="dialog" aria-modal="true" aria-labelledby="citeModalTitle">
       <div class="cite-modal-head">
         <h2 id="citeModalTitle">Kaynak Ekle (Atıf)</h2>
-        <button type="button" class="icon-action" id="citeModalClose" aria-label="Kapat" title="Kapat">✕</button>
+        <button type="button" class="icon-action" id="citeModalClose" aria-label="Kapat" title="Kapat"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
       </div>
       <p class="muted" id="citeModalLead">Bir kaynağa tıkla; seçtiğin atıf stiline uygun metin içi atıf, imlecin olduğu yere eklensin.</p>
       <label class="field" id="citeSearchWrap">
@@ -1009,6 +1034,6 @@
     </div>
   </div>
 
-  <script src="./app.js?v=5"></script>
+  <script src="./app.js?v=6"></script>
 </body>
 </html>

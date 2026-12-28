@@ -685,7 +685,7 @@
       }).join('');
       return '<li class="stage' + (complete ? ' complete' : '') + (isOpen ? ' open' : '') + '" data-stage-id="' + esc(st.id) + '">' +
         '<button class="stage-head" data-toggle-stage="' + esc(st.id) + '" aria-expanded="' + isOpen + '">' +
-          '<span class="stage-num">' + (complete ? '✓' : (i + 1)) + '</span>' +
+          '<span class="stage-num">' + (complete ? '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>' : (i + 1)) + '</span>' +
           '<span><span class="stage-title">' + esc(st.title) + '</span>' + (STAGE_PLAIN[st.title] ? '<span class="stage-plain">' + esc(STAGE_PLAIN[st.title]) + '</span>' : '') +
           '<span class="stage-meta"><span class="bar bar-sm"><span class="bar-fill' + (complete ? ' done' : '') + '" style="width:' + pct + '%;display:block"></span></span><span>' + done + '/' + st.tasks.length + ' · %' + pct + '</span></span></span>' +
           '<svg class="stage-chevron" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
@@ -2169,7 +2169,7 @@
     return '<div class="wiz-cards">' + list.map(function (o) {
       var on = o.v === selected;
       return '<button type="button" class="wiz-card' + (on ? ' selected' : '') + '" data-wiz-key="' + key + '" data-wiz-value="' + esc(o.v) + '" aria-pressed="' + on + '">' +
-        '<span class="wiz-card-check" aria-hidden="true">✓</span><strong>' + esc(o.t) + '</strong>' + (o.d ? '<span>' + esc(o.d) + '</span>' : '') + '</button>';
+        '<span class="wiz-card-check" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><strong>' + esc(o.t) + '</strong>' + (o.d ? '<span>' + esc(o.d) + '</span>' : '') + '</button>';
     }).join('') + '</div>';
   }
 
@@ -2194,7 +2194,7 @@
         '<span class="wiz-label">Teslime yaklaşık ne kadar süren var?</span>' +
         '<div class="wiz-cards wiz-cards-small">' + WIZ_MONTHS.map(function (o) {
           var on = o.v === wizard.months;
-          return '<button type="button" class="wiz-card' + (on ? ' selected' : '') + '" data-wiz-key="months" data-wiz-value="' + o.v + '" aria-pressed="' + on + '"><span class="wiz-card-check" aria-hidden="true">✓</span><strong>' + esc(o.t) + '</strong></button>';
+          return '<button type="button" class="wiz-card' + (on ? ' selected' : '') + '" data-wiz-key="months" data-wiz-value="' + o.v + '" aria-pressed="' + on + '"><span class="wiz-card-check" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><strong>' + esc(o.t) + '</strong></button>';
         }).join('') + '</div>';
     }
     body.innerHTML = html;
@@ -2439,7 +2439,7 @@
         '<p class="muted">' + esc(idea.why) + '</p>' +
         '<p class="topic-q-label">Bu konuyla cevaplayabileceğin araştırma soruları:</p>' +
         '<ul class="topic-questions">' + idea.questions.map(function (q) { return '<li>' + esc(q) + '</li>'; }).join('') + '</ul>' +
-        '<button type="button" class="btn ' + (chosen ? 'btn-outline' : 'btn-primary') + ' btn-sm" data-choose-topic="' + i + '">' + (chosen ? '✓ Tez Konun Oldu' : 'Bunu Tez Konum Yap') + '</button>' +
+        '<button type="button" class="btn ' + (chosen ? 'btn-outline' : 'btn-primary') + ' btn-sm" data-choose-topic="' + i + '">' + (chosen ? '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg> Tez Konun Oldu' : 'Bunu Tez Konum Yap') + '</button>' +
       '</article>';
     }).join('');
     var hasTitle = !!state.meta.title.trim();
@@ -3123,9 +3123,9 @@
         '<p class="fine-print">Alan ve yaklaşım tahmini, konundaki kelimelere bakılarak yapılır. Danışmanın farklı bir yöntem önerirse onun önerisi geçerlidir.</p>' +
       '</div>' +
       '<div class="te-block"><h4>Kaynak Aramaya Hemen Başla</h4><div class="te-search-grid">' +
-        '<div class="te-search"><strong>Google Scholar</strong><small>Türkçe ve yabancı makale, kitap ve tezler.</small><a class="btn btn-outline btn-sm" href="' + esc(gq) + '" target="_blank" rel="noopener noreferrer">Google Scholar’da Ara ↗</a></div>' +
-        '<div class="te-search"><strong>DergiPark</strong><small>Türkiye’deki akademik dergilerde yayımlanan makaleler.</small><a class="btn btn-outline btn-sm" href="' + esc(dq) + '" target="_blank" rel="noopener noreferrer">DergiPark’ta Ara ↗</a></div>' +
-        '<div class="te-search"><strong>YÖK Ulusal Tez Merkezi</strong><small>Arama kutusuna bu sorguyu yapıştır:</small><span class="te-query" id="teYokQuery">' + esc(p.query) + '</span><div class="cx-actions" style="margin-top:0;display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="btn btn-outline btn-sm" data-copy-yok>Sorguyu Kopyala</button><a class="btn btn-ghost btn-sm" href="https://tez.yok.gov.tr/UlusalTezMerkezi/" target="_blank" rel="noopener noreferrer">YÖK Tez’i Aç ↗</a></div></div>' +
+        '<div class="te-search"><strong>Google Scholar</strong><small>Türkçe ve yabancı makale, kitap ve tezler.</small><a class="btn btn-outline btn-sm" href="' + esc(gq) + '" target="_blank" rel="noopener noreferrer">Google Scholar’da Ara <svg class="ico ico-inline" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 17L17 7M9 7h8v8"/></svg></a></div>' +
+        '<div class="te-search"><strong>DergiPark</strong><small>Türkiye’deki akademik dergilerde yayımlanan makaleler.</small><a class="btn btn-outline btn-sm" href="' + esc(dq) + '" target="_blank" rel="noopener noreferrer">DergiPark’ta Ara <svg class="ico ico-inline" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 17L17 7M9 7h8v8"/></svg></a></div>' +
+        '<div class="te-search"><strong>YÖK Ulusal Tez Merkezi</strong><small>Arama kutusuna bu sorguyu yapıştır:</small><span class="te-query" id="teYokQuery">' + esc(p.query) + '</span><div class="cx-actions" style="margin-top:0;display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="btn btn-outline btn-sm" data-copy-yok>Sorguyu Kopyala</button><a class="btn btn-ghost btn-sm" href="https://tez.yok.gov.tr/UlusalTezMerkezi/" target="_blank" rel="noopener noreferrer">YÖK Tez’i Aç <svg class="ico ico-inline" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 17L17 7M9 7h8v8"/></svg></a></div></div>' +
       '</div></div>' +
       '<ol class="te-stages">' + p.stages.map(function (st, i) {
         return '<li class="te-stage"><span class="te-stage-num">' + (i + 1) + '</span><div><h4>' + esc(st.title) + '</h4><p class="te-stage-goal">' + esc(st.goal) + '</p>' +
@@ -3140,7 +3140,7 @@
       '</div>' +
       '<div class="te-actions"><button type="button" class="btn btn-primary" id="applyPlanBtn">' + (p.applied ? 'Planı Yeniden Uygula' : 'Bu Planı Tezime Uygula') + '</button>' +
         '<button type="button" class="btn btn-outline" data-goto="complex">Karmaşık İşler Yardımcısına Git →</button>' +
-        (p.applied ? '<span class="te-applied">✓ Bu plan tezine uygulandı</span>' : '<span class="fine-print">Uygula: yol haritanı, problem cümleni, sorularını, hipotezlerini ve yöntemini bu plana göre doldurur.</span>') + '</div>';
+        (p.applied ? '<span class="te-applied"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg> Bu plan tezine uygulandı</span>' : '<span class="fine-print">Uygula: yol haritanı, problem cümleni, sorularını, hipotezlerini ve yöntemini bu plana göre doldurur.</span>') + '</div>';
   }
 
   function generatePlanFromInput(topic, opts) {
@@ -3701,7 +3701,7 @@
     var el = $(id);
     if (!el) return;
     el.hidden = !msg;
-    el.textContent = msg || '';
+    el.textContent = String(msg || '').replace(/^\s*✓\s*/, '');
     el.className = 'qi-status' + (kind ? ' ' + kind : '');
   }
 
@@ -4660,7 +4660,7 @@
     var box = $('#bibCheck');
     if (!box) return;
     if (!state.sources.length) {
-      box.innerHTML = '<h3>Kaynakça Kontrolü</h3><ul><li class="info"><span class="bc-ico">ℹ</span><span>Kaynak ekledikçe burada tekrar eden kaynakları ve metinde henüz atıf yapılmamış kaynakları kontrol edeceğim.</span></li></ul>';
+      box.innerHTML = '<h3>Kaynakça Kontrolü</h3><ul><li class="info"><span class="bc-ico"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 7.8v.2"/></svg></span><span>Kaynak ekledikçe burada tekrar eden kaynakları ve metinde henüz atıf yapılmamış kaynakları kontrol edeceğim.</span></li></ul>';
       return;
     }
     var dups = findDuplicateGroups();
@@ -4673,15 +4673,15 @@
     uncited.forEach(function (s) { uncitedIds[s.id] = true; });
     var items = [];
     if (dups.length) {
-      items.push('<li class="warn"><span class="bc-ico">⚠</span><span><strong>' + dups.length + ' tekrar eden kaynak grubu bulundu.</strong> Aynı kaynağı iki kez eklemiş olabilirsin; işaretli kaynakları kontrol edip fazlalığı silebilirsin.<ul class="bc-sub">' +
+      items.push('<li class="warn"><span class="bc-ico"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 4.2L21 19.5H3L12 4.2z"/><path d="M12 10v4.2M12 16.8v.2"/></svg></span><span><strong>' + dups.length + ' tekrar eden kaynak grubu bulundu.</strong> Aynı kaynağı iki kez eklemiş olabilirsin; işaretli kaynakları kontrol edip fazlalığı silebilirsin.<ul class="bc-sub">' +
         dups.map(function (g) { return '<li>' + esc(g.label) + ' <em>(' + esc(g.why) + ')</em></li>'; }).join('') + '</ul></span></li>');
     } else {
-      items.push('<li class="ok"><span class="bc-ico">✓</span><span>Tekrar eden kaynak yok.</span></li>');
+      items.push('<li class="ok"><span class="bc-ico"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span>Tekrar eden kaynak yok.</span></li>');
     }
     var hasChapters = state.chapters.length > 0;
     var summary = hasChapters ? (cited.length + ' kaynağın metinde atıf yapılmış, ' + uncited.length + ' kaynağın henüz hiçbir bölümde geçmiyor.') : 'Henüz bölüm yazılmadığı için atıf kontrolü yapılamadı.';
     var warn = hasChapters && uncited.length > 0;
-    items.push('<li class="' + (warn ? 'warn' : (hasChapters ? 'ok' : 'info')) + '"><span class="bc-ico">' + (warn ? '⚠' : (hasChapters ? '✓' : 'ℹ')) + '</span><span>' + esc(summary) +
+    items.push('<li class="' + (warn ? 'warn' : (hasChapters ? 'ok' : 'info')) + '"><span class="bc-ico">' + (warn ? '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 4.2L21 19.5H3L12 4.2z"/><path d="M12 10v4.2M12 16.8v.2"/></svg>' : (hasChapters ? '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>' : '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 7.8v.2"/></svg>')) + '</span><span>' + esc(summary) +
       (warn ? '<ul class="bc-sub">' + uncited.map(function (s) { return '<li>' + esc(sourceShortLabel(s)) + '</li>'; }).join('') + '</ul><small>İpucu: “5. Bölüm Bölüm Yaz” sayfasındaki “Kaynak Ekle (Atıf)” düğmesiyle bu kaynakları metne kolayca ekleyebilirsin. Kullanmadığın kaynağı kaynakçadan çıkarman da gerekebilir.</small>' : '') +
       '</span></li>');
     box.innerHTML = '<h3>Kaynakça Kontrolü <span class="pill">' + state.sources.length + ' kaynak</span></h3><ul>' + items.join('') + '</ul>';
@@ -4778,4 +4778,60 @@
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
+
+  /* ---------- Flagship görünüm: ilerleme halkası + kaydırınca beliren kartlar ---------- */
+  (function flagshipEnhancements() {
+    var bar = document.getElementById('nextProgressBar');
+    var ring = document.getElementById('nextRingValue');
+    var ringLabel = document.getElementById('nextRingLabel');
+    var ringText = document.getElementById('nextProgressText');
+    if (bar && ring) {
+      var C = 2 * Math.PI * 52;
+      ring.style.strokeDasharray = C.toFixed(2);
+      var syncRing = function () {
+        var pct = parseFloat(bar.style.width) || 0;
+        pct = Math.max(0, Math.min(100, pct));
+        ring.style.strokeDashoffset = (C * (1 - pct / 100)).toFixed(2);
+        if (ringLabel) ringLabel.textContent = ringText ? ringText.textContent : ('%' + Math.round(pct));
+        ring.classList.toggle('done', bar.classList.contains('done'));
+      };
+      if (window.MutationObserver) new MutationObserver(syncRing).observe(bar, { attributes: true, attributeFilter: ['style', 'class'] });
+      syncRing();
+    }
+
+    var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduce || !window.IntersectionObserver) return;
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (en) {
+        if (en.isIntersecting) { en.target.classList.add('is-revealed'); io.unobserve(en.target); }
+      });
+    }, { rootMargin: '0px 0px -6% 0px', threshold: 0.04 });
+    var SEL = '.view .card, .view .next-card, .view .kpi, .view .cx-panel, .view .guide-card, .view .topic-idea';
+    var arm = function (root) {
+      var els = (root || document).querySelectorAll(SEL);
+      Array.prototype.forEach.call(els, function (el) {
+        if (el.dataset.revealBound) return;
+        el.dataset.revealBound = '1';
+        var r = el.getBoundingClientRect();
+        if (r.top < window.innerHeight * 0.92 || (r.height === 0 && r.width === 0)) { el.classList.add('is-revealed'); return; }
+        el.classList.add('reveal');
+        io.observe(el);
+      });
+    };
+    arm(document);
+    if (window.MutationObserver) {
+      var pending = false;
+      new MutationObserver(function () {
+        if (pending) return;
+        pending = true;
+        requestAnimationFrame(function () { pending = false; arm(document); });
+      }).observe(document.getElementById('main') || document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] });
+    }
+    setTimeout(function () {
+      Array.prototype.forEach.call(document.querySelectorAll('.reveal:not(.is-revealed)'), function (el) {
+        var r = el.getBoundingClientRect();
+        if (r.top < window.innerHeight && r.bottom > 0) el.classList.add('is-revealed');
+      });
+    }, 2500);
+  })();
 })();
