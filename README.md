@@ -1,4 +1,4 @@
-# Tezname — Akademik Tez Atölyesi
+# Tezname — KSÜ İİBF · Tez Atölyesi
 
 **Tezname**, daha önce hiç tez yazmamış üniversite öğrencileri için hazırlanmış, Türkçe bir tez hazırlama sitesidir. Öğrenciyi "henüz konum bile yok" noktasından teslim edilecek, biçim kurallarına uygun bir teze kadar adım adım yönlendirir. Kurulum, sunucu ya da derleme gerektirmez; yalnızca HTML, CSS ve saf JavaScript ile çalışır. Tüm veriler tarayıcıda (localStorage) saklanır, hiçbir sunucuya gönderilmez.
 
@@ -17,7 +17,7 @@
 - **4. Planla & Özet Çıkar:** Her kutuda sade bir açıklama, "Hazır Başlangıç Cümlesi Ekle" düğmesi ve "Örnek Gör" seçeneği. Özet ve Abstract için 150–300 kelime göstergesi ve anahtar kelimeler.
 - **5. Bölüm Bölüm Yaz:** Her bölüm için "Bu bölümde tam olarak ne yazmalısın?" rehberi ve boş sayfayla kalmamak için "Taslak Başlangıç Ekle" düğmesi. Bölüm ekleme, yeniden adlandırma, sıralama, silme ve kelime hedefi. "Word Olarak İndir" ve "Markdown Olarak İndir" düğmeleri.
 - **6. Kaynakça Ekle:** APA 7 (varsayılan), IEEE, MLA 9 ve Chicago. Her kutunun altında ne yazılacağını anlatan açıklamalar, canlı metin içi atıf ve kaynakça önizlemesi, "Kaynakça neden önemli ve metin içi atıf nereye konur?" bilgi kutusu, arama, düzenleme, .txt ve BibTeX (.bib) çıktısı. Kaynakça eklemeyi kolaylaştıran yeni araçlar:
-  - **Hızlı Ekle – DOI veya ISBN Yapıştır:** Sayfanın üstündeki kutuya DOI numarası, makale linki ya da kitap ISBN kodu yapıştırılıp “Bilgileri Otomatik Getir” düğmesine basılır. DOI bilgileri Crossref’ten, ISBN bilgileri Open Library’den alınır; yazar, yıl, başlık, dergi/yayınevi, cilt, sayı ve sayfa alanları otomatik dolar ve canlı önizleme güncellenir. Tek tıkla denenebilen örnek DOI ve ISBN düğmeleri vardır. İnternet yoksa ya da kayıt bulunamazsa sade Türkçe bir açıklama gösterilir.
+  - **Hızlı Ekle – DOI, ISBN, ISSN, Ad veya Link:** Sayfanın üstündeki kutuya DOI numarası, dergi ISSN kodu (örn. 2146-5959), kitap ISBN kodu, makale/kitap adı ya da bir web linki yapıştırılıp “Bilgileri Otomatik Getir” düğmesine basılır. DOI bilgileri Crossref’ten (Crossref’e ulaşılamazsa doi.org üzerinden), ISBN bilgileri Open Library’den (bulunamazsa Google Books’tan) alınır; ISSN yapıştırılırsa dergi adı ve o dergideki makaleler listelenir, makale/kitap adı yazılırsa en uygun 5 sonuç kart olarak gösterilir ve “Forma Doldur” ile forma aktarılır; web linki yapıştırılırsa web kaynağı formu hazırlanır; yazar, yıl, başlık, dergi/yayınevi, cilt, sayı ve sayfa alanları otomatik dolar ve canlı önizleme güncellenir. Tek tıkla denenebilen örnek DOI ve ISBN düğmeleri vardır. İnternet yoksa ya da kayıt bulunamazsa sade Türkçe bir açıklama gösterilir.
   - **Google Scholar / BibTeX Yapıştır:** Google Scholar’daki “Alıntıla” bölümünden kopyalanan APA satırı ya da BibTeX kaydı (`@article`, `@book`, `@mastersthesis`, `@phdthesis`, `@inproceedings`, `@misc` vb.) yapıştırılır; “Ayrıştır ve Forma Doldur” bilgileri forma aktarır. Kaynak daha sonra APA 7, IEEE, MLA 9 veya Chicago biçiminde kaydedilebilir.
   - **Kaynak Ekle (Atıf):** “5. Bölüm Bölüm Yaz” editörünün araç çubuğundaki bu düğme, kayıtlı kaynakları aranabilir bir pencerede listeler. Seçilen kaynağın metin içi atfı (seçili stile göre örn. `(Yılmaz, 2022)` ya da `[1]`) imlecin bulunduğu yere eklenir ve bölüm otomatik kaydedilir.
   - **Word’e Hazır Kopyala (Asılı Girintili):** Kaynak listesindeki bu düğme tüm kaynakçayı APA 7 asılı girintisi (1,27 cm) ve italikleriyle panoya kopyalar; Word’de Ctrl+V ile yapıştırıldığında biçim korunur. Word (.doc) tez çıktısındaki kaynakça da aynı asılı girinti ve italikleri kullanır.
@@ -35,6 +35,7 @@
 | `index.html` | Sitenin ana sayfası |
 | `styles.css` | Tasarım ve tema stilleri |
 | `app.js` | Uygulama mantığı |
+| `iibf-logo.png` | Kahramanmaraş Sütçü İmam Üniversitesi İktisadi ve İdari Bilimler Fakültesi logosu (kenar çubuğu, mobil üst çubuk, başlangıç sihirbazı, alt bilgi ve sekme simgesi) |
 | `.nojekyll` | GitHub Pages'in dosyaları Jekyll ile işlemesini engeller |
 | `README.md` | Bu dosya |
 
@@ -51,7 +52,7 @@
 ### 2. Dosyaları yükleme
 1. `tezname-github-pages.zip` dosyasını bilgisayarında bir klasöre çıkart (sağ tık → **Tümünü ayıkla**).
 2. GitHub'daki depo sayfasında **Add file → Upload files** seçeneğine tıkla. Depo boşsa "uploading an existing file" bağlantısını da kullanabilirsin.
-3. Çıkarttığın klasörün **içindeki** dosyaları (`index.html`, `styles.css`, `app.js`, `README.md` ve `.nojekyll`) sürükleyip bırak. Klasörün kendisini değil, içindeki dosyaları yükle; `index.html` deponun ana dizininde olmalı.
+3. Çıkarttığın klasörün **içindeki** dosyaları (`index.html`, `styles.css`, `app.js`, `iibf-logo.png`, `README.md` ve `.nojekyll`) sürükleyip bırak. Klasörün kendisini değil, içindeki dosyaları yükle; `index.html` deponun ana dizininde olmalı.
 4. `.nojekyll` gizli dosya olduğu için görünmeyebilir. Windows'ta Dosya Gezgini'nde **Görünüm → Göster → Gizli öğeler** seçeneğini aç. Bu dosya olmadan da site genellikle çalışır.
 5. Sayfanın altındaki **Commit changes** düğmesine tıkla.
 

@@ -3,47 +3,57 @@
    ========================================================= */
 
 :root {
-  --bg: #FAF8F4;
+  --bg: #F7F9FC;
   --bg-elev: #FFFFFF;
-  --bg-soft: #F3EFE7;
-  --bg-sidebar: #14213D;
-  --ink: #14213D;
-  --ink-2: #3D4760;
-  --muted: #6B6F7B;
-  --line: #E4DED2;
-  --line-strong: #D2CABB;
-  --gold: #B08938;
-  --gold-soft: #F4EAD4;
-  --gold-ink: #7A5E22;
+  --bg-soft: #EEF3FA;
+  --bg-sidebar: #092B61;
+  --ink: #0B254F;
+  --ink-2: #34486A;
+  --muted: #5E6C84;
+  --line: #DCE4F0;
+  --line-strong: #C5D2E6;
+  --navy: #0B4EA2;
+  --primary: #0B4EA2;
+  --primary-hover: #093D80;
+  --gold: #C89B3C;
+  --gold-soft: #FDF6E7;
+  --gold-ink: #7A5A16;
+  --crimson: #C81D25;
+  --crimson-soft: #FDECEC;
   --sage: #2D6A4F;
   --sage-soft: #E1EFE7;
   --danger: #9B3A2F;
   --danger-soft: #F7E4E1;
   --warn: #9A6A12;
-  --shadow: 0 1px 2px rgba(20, 33, 61, 0.04), 0 8px 24px -16px rgba(20, 33, 61, 0.18);
-  --shadow-lg: 0 20px 50px -20px rgba(20, 33, 61, 0.35);
+  --shadow: 0 1px 2px rgba(9, 43, 97, 0.05), 0 8px 24px -16px rgba(9, 43, 97, 0.2);
+  --shadow-lg: 0 20px 50px -20px rgba(9, 43, 97, 0.38);
   --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, "Times New Roman", serif;
   --sans: Inter, "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
   --radius: 14px;
   --radius-sm: 9px;
   --sidebar-w: 280px;
-  --ring-track: #E9E3D6;
+  --ring-track: #E1E8F3;
   color-scheme: light;
 }
 
 [data-theme="dark"] {
-  --bg: #11151D;
-  --bg-elev: #181D28;
-  --bg-soft: #1F2533;
-  --bg-sidebar: #0C1018;
-  --ink: #ECE7DC;
-  --ink-2: #C9C3B6;
-  --muted: #9A958A;
-  --line: #2A3140;
-  --line-strong: #3A4254;
-  --gold: #D2AC5E;
-  --gold-soft: #332B1B;
-  --gold-ink: #E2C283;
+  --bg: #081428;
+  --bg-elev: #0F203D;
+  --bg-soft: #142A4E;
+  --bg-sidebar: #061024;
+  --ink: #EEF3FB;
+  --ink-2: #C9D5EA;
+  --muted: #9AABC8;
+  --line: #1E3458;
+  --line-strong: #2C4774;
+  --navy: #4D94FF;
+  --primary: #4D94FF;
+  --primary-hover: #6AA6FF;
+  --gold: #E0B856;
+  --gold-soft: #2E2816;
+  --gold-ink: #E8C878;
+  --crimson: #E6535B;
+  --crimson-soft: #3A1A24;
   --sage: #6FBF95;
   --sage-soft: #1B3328;
   --danger: #E28B7F;
@@ -51,7 +61,7 @@
   --warn: #E0B25A;
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 10px 30px -18px rgba(0, 0, 0, 0.6);
   --shadow-lg: 0 24px 60px -20px rgba(0, 0, 0, 0.7);
-  --ring-track: #2A3140;
+  --ring-track: #1E3458;
   color-scheme: dark;
 }
 
@@ -918,4 +928,149 @@ body.no-scroll { overflow: hidden; }
   .qi-tab { flex: 1 1 auto; font-size: .84rem; padding: 8px 10px; }
   .qi-examples .chip { white-space: normal; text-align: left; }
   .head-actions .btn { white-space: normal; }
+}
+
+/* ---- Hızlı ekleme: ISSN / ad araması sonuç kartları ---- */
+.qi-examples .chip.chip-text { font-family: var(--sans); }
+.qi-results { margin-top: 12px; display: grid; gap: 12px; max-width: 100%; }
+.qi-results[hidden] { display: none; }
+.qi-results > * { min-width: 0; }
+.qi-journal { border: 1px solid var(--line-strong); border-left: 4px solid var(--gold); border-radius: var(--radius-sm); background: var(--bg-elev); padding: 14px 16px; }
+.qi-journal-label { margin: 0 0 4px; font-size: .74rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--gold-ink); }
+.qi-journal-name { margin: 0; font-family: var(--serif); font-size: 1.15rem; line-height: 1.35; color: var(--ink); overflow-wrap: anywhere; }
+.qi-journal-pub { color: var(--ink-2); font-size: 1rem; }
+.qi-journal-note { margin: 6px 0 12px; font-size: .88rem; color: var(--muted); line-height: 1.5; }
+.qi-jsearch { display: flex; gap: 8px; align-items: stretch; }
+.qi-jsearch input { width: 100%; }
+.qi-jsearch .btn { white-space: nowrap; }
+.qi-results-head { margin: 0 0 8px; font-size: .9rem; font-weight: 600; color: var(--ink-2); overflow-wrap: anywhere; }
+.qi-empty { margin: 0; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--bg-soft); color: var(--ink-2); font-size: .9rem; overflow-wrap: anywhere; }
+.qi-cards { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.qi-card { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--bg-elev); transition: border-color .15s ease, box-shadow .15s ease; min-width: 0; }
+.qi-card:hover { border-color: var(--gold); box-shadow: var(--shadow); }
+.qi-card-body { flex: 1 1 auto; min-width: 0; }
+.qi-card-title { margin: 0; font-weight: 600; color: var(--ink); line-height: 1.4; overflow-wrap: anywhere; }
+.qi-card-meta { margin: 3px 0 0; font-size: .84rem; color: var(--muted); line-height: 1.45; overflow-wrap: anywhere; }
+.qi-card-doi { display: inline-block; margin-top: 4px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .76rem; color: var(--gold-ink); overflow-wrap: anywhere; }
+.qi-card .qi-fill { flex: 0 0 auto; white-space: nowrap; }
+[data-theme="dark"] .qi-journal-label, [data-theme="dark"] .qi-card-doi { color: #D9B96E; }
+[data-theme="dark"] .qi-card:hover { border-color: #D9B96E; }
+
+@media (max-width: 600px) {
+  .qi-jsearch { flex-direction: column; }
+  .qi-jsearch .btn { width: 100%; white-space: normal; }
+  .qi-card { flex-direction: column; align-items: stretch; }
+  .qi-card .qi-fill { width: 100%; }
+  .qi-journal { padding: 12px; }
+}
+
+/* =========================================================
+   KSÜ İİBF kimliği — logo, lacivert / altın / kırmızı palet
+   ========================================================= */
+
+/* Logo rozetleri */
+.brand-logo-badge {
+  flex: none; display: grid; place-items: center;
+  width: 58px; height: 58px; border-radius: 50%;
+  background: #FFFFFF;
+  box-shadow: 0 0 0 2px #E3B869, 0 0 0 4px rgba(227, 184, 105, 0.28), 0 6px 14px -6px rgba(0, 0, 0, 0.45);
+  overflow: hidden;
+}
+.brand-logo { display: block; width: auto; height: 50px; max-width: 46px; object-fit: contain; }
+.sidebar .brand { gap: 12px; }
+.sidebar .brand-text small { color: #E3C98A; letter-spacing: .01em; }
+
+.brand-mobile .brand-logo-badge { width: 40px; height: 40px; box-shadow: 0 0 0 1.5px #C89B3C, 0 0 0 3px rgba(200, 155, 60, 0.18); }
+.brand-mobile .brand-logo { height: 34px; max-width: 32px; }
+
+.wizard-brand .brand-logo-badge { width: 52px; height: 52px; box-shadow: 0 0 0 2px #C89B3C, 0 0 0 4px rgba(200, 155, 60, 0.16); }
+.wizard-brand .brand-logo { height: 45px; max-width: 42px; }
+.wizard-brand small { color: var(--gold-ink); }
+
+.footer-brand { display: inline-flex; align-items: center; gap: 8px; }
+.footer-logo {
+  width: 28px; height: 28px; object-fit: contain; flex: none;
+  background: #fff; border-radius: 50%; padding: 1px;
+  box-shadow: 0 0 0 1px rgba(200, 155, 60, 0.7);
+}
+
+/* Kenar çubuğu: KSÜ laciverti + ince kırmızı/altın üst şerit */
+.sidebar {
+  background: linear-gradient(180deg, #0E3C85 0%, #092B61 55%, #07224E 100%);
+  color: #E6EDF8;
+  border-right: 1px solid rgba(255, 255, 255, 0.08);
+}
+.sidebar::before {
+  content: ""; position: absolute; top: 0; left: 0; right: 0; height: 4px;
+  background: linear-gradient(90deg, #C81D25 0%, #C81D25 38%, #E3B869 38%, #E3B869 100%);
+}
+.sidebar .brand-text strong { color: #FFFFFF; }
+.nav-caption { color: #A9BDE0; }
+.nav-item { color: #D3DEF1; }
+.nav-item:hover { background: rgba(255, 255, 255, 0.08); color: #FFFFFF; }
+.nav-item.active, .nav-tools.active { background: rgba(227, 184, 105, 0.18); color: #FBEBC4; }
+.nav-item.active::before { background: linear-gradient(180deg, #E3B869, #C81D25); }
+.nav-num { border-color: rgba(255, 255, 255, 0.24); color: #D3DEF1; }
+.nav-item.active .nav-num { background: #E3B869; border-color: #E3B869; color: #092B61; }
+.sidebar-progress { background: rgba(255, 255, 255, 0.06); border-color: rgba(255, 255, 255, 0.1); }
+.sidebar-progress .sp-row { color: #D3DEF1; }
+.sidebar-progress .sp-row strong { color: #FBEBC4; }
+.sp-saved { color: #A9BDE0; }
+.sidebar .btn-ghost { color: #E6EDF8; border-color: rgba(255, 255, 255, 0.18); }
+.sidebar .btn-ghost:hover { background: rgba(255, 255, 255, 0.1); }
+.sidebar .btn-gold { background: #E3B869; color: #092B61; }
+.sidebar .btn-gold:hover { background: #EDC87E; }
+.bar-fill { background: linear-gradient(90deg, var(--gold), #E3B869); }
+
+/* Birincil düğmeler: amblem mavisi */
+.btn-primary { background: var(--primary); color: #FFFFFF; }
+.btn-primary:hover:not(:disabled) { background: var(--primary-hover); filter: none; }
+[data-theme="dark"] .btn-primary { background: #2F74E0; color: #FFFFFF; }
+[data-theme="dark"] .btn-primary:hover:not(:disabled) { background: #4D94FF; }
+.btn-gold { background: var(--gold); color: #0B254F; }
+.btn-gold:hover { background: #B98B2E; color: #0B254F; }
+[data-theme="dark"] .btn-gold { background: #E0B856; color: #081428; }
+[data-theme="dark"] .chip.active { background: #2F74E0; color: #FFFFFF; }
+
+/* Kartlar */
+.card { border-color: var(--line); }
+
+/* "Şimdi Yapman Gereken Tek Şey" kartı */
+.next-card {
+  background: linear-gradient(135deg, #0B3574 0%, #092754 100%);
+  color: #EAF0FA;
+  border: 1px solid rgba(227, 184, 105, 0.4);
+}
+.next-card::after {
+  content: ""; position: absolute; top: 0; left: 0; right: 0; height: 4px;
+  background: linear-gradient(90deg, #C81D25 0%, #C81D25 22%, #E3B869 22%, #E3B869 100%);
+}
+[data-theme="dark"] .next-card { background: linear-gradient(135deg, #0D2E63 0%, #081F45 100%); }
+.next-card::before { background: radial-gradient(circle, rgba(227, 184, 105, 0.3), transparent 70%); }
+@keyframes nextPulse { 0% { box-shadow: 0 0 0 0 rgba(227, 184, 105, 0.55); } 100% { box-shadow: 0 0 0 18px rgba(227, 184, 105, 0); } }
+.next-kicker { color: #E8C878; }
+.next-card h2 { color: #FFFFFF; }
+.next-card p#nextText { color: #D3DEF1; }
+.next-secondary { color: #E6EDF8; border-color: rgba(255, 255, 255, 0.24); }
+.next-step-label { color: #FBEBC4; }
+.next-progress .sp-row { color: #D3DEF1; }
+.next-progress .sp-row strong { color: #FBEBC4; }
+.next-card .btn-gold { background: #E3B869; color: #092B61; }
+.next-card .btn-gold:hover { background: #EDC87E; }
+
+/* Küçük kırmızı vurgular (hata durumu değil) */
+.wizard-progress span.on { background: linear-gradient(90deg, var(--navy), var(--gold)); }
+.page-head h1::after, .view-head h1::after { background: var(--crimson); }
+
+.wizard-backdrop { background: rgba(8, 30, 66, 0.58); }
+.modal-backdrop { background: rgba(8, 30, 66, 0.5); }
+[data-theme="dark"] .toast { background: #142A4E; color: #EEF3FB; }
+[data-theme="dark"] .qi-journal-label, [data-theme="dark"] .qi-card-doi { color: #E0B856; }
+[data-theme="dark"] .qi-card:hover { border-color: #E0B856; }
+
+@media (max-width: 900px) {
+  .topbar { border-bottom: 1px solid var(--line); box-shadow: inset 0 3px 0 0 transparent; background-image: linear-gradient(90deg, #C81D25 0 30%, #C89B3C 30% 100%); background-size: 100% 3px; background-repeat: no-repeat; background-position: top; }
+}
+@media (max-width: 420px) {
+  .footer-brand { align-items: flex-start; }
 }

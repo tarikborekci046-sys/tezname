@@ -4,10 +4,11 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="description" content="Tezname: üniversite öğrencileri için tez planlama, yazım, kaynakça ve biçimsel kontrol aracı.">
-  <meta name="theme-color" content="#14213D">
+  <meta name="theme-color" content="#0B3B82">
   <title>Tezname — Akademik Tez Atölyesi</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%2314213D'/%3E%3Cpath d='M14 20h36v6H35v26h-6V26H14z' fill='%23B08938'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="./styles.css">
+  <link rel="icon" type="image/png" href="./iibf-logo.png">
+  <link rel="apple-touch-icon" href="./iibf-logo.png">
+  <link rel="stylesheet" href="./styles.css?v=5">
   <script>
     (function () {
       try {
@@ -26,7 +27,7 @@
       <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
     </button>
     <div class="brand brand-mobile">
-      <span class="brand-mark" aria-hidden="true">T</span>
+      <span class="brand-logo-badge"><img src="./iibf-logo.png" alt="KSÜ İİBF Logosu" class="brand-logo" width="34" height="40"></span>
       <span class="brand-text"><strong>Tezname</strong></span>
     </div>
     <span class="topbar-title" id="topbarTitle">Genel Bakış</span>
@@ -40,8 +41,8 @@
 
   <aside class="sidebar" id="sidebar" aria-label="Ana menü">
     <div class="brand">
-      <span class="brand-mark" aria-hidden="true">T</span>
-      <span class="brand-text"><strong>Tezname</strong><small>Akademik tez atölyesi</small></span>
+      <span class="brand-logo-badge"><img src="./iibf-logo.png" alt="KSÜ İİBF Logosu" class="brand-logo" width="48" height="56"></span>
+      <span class="brand-text"><strong>Tezname</strong><small>KSÜ İİBF · Tez Atölyesi</small></span>
     </div>
 
     <nav class="nav" id="nav">
@@ -176,7 +177,7 @@
           </label>
           <label class="field">
             <span>Üniversite / Enstitü</span>
-            <input type="text" id="metaUniversity" placeholder="Örn. Ankara Üniversitesi">
+            <input type="text" id="metaUniversity" placeholder="Örn. Kahramanmaraş Sütçü İmam Üniversitesi, İİBF">
           </label>
           <label class="field">
             <span>Tez Düzeyi</span>
@@ -507,19 +508,19 @@
         <div class="card-head">
           <div>
             <h2>⚡ Hızlı Ekle: Kaynak Bilgilerini Otomatik Getir</h2>
-            <p class="muted">Kutuları tek tek doldurmana gerek yok. DOI numarasını, makale linkini, kitabın ISBN kodunu ya da Google Scholar’dan kopyaladığın kaynağı yapıştır; yazar, yıl, başlık gibi bilgileri senin yerine dolduralım.</p>
+            <p class="muted">Kutuları tek tek doldurmana gerek yok. DOI numarasını, dergi ISSN kodunu, kitap ISBN kodunu, makale ya da kitap adını, bir web linkini veya Google Scholar’dan kopyaladığın kaynağı yapıştır; yazar, yıl, başlık gibi bilgileri senin yerine dolduralım.</p>
           </div>
         </div>
         <div class="qi-tabs" role="tablist" aria-label="Hızlı ekleme yöntemi">
-          <button type="button" class="qi-tab active" role="tab" id="qiTabDoi" aria-selected="true" aria-controls="qiPanelDoi" data-qi-tab="doi">DOI veya ISBN Yapıştır</button>
+          <button type="button" class="qi-tab active" role="tab" id="qiTabDoi" aria-selected="true" aria-controls="qiPanelDoi" data-qi-tab="doi">DOI, ISBN, ISSN, Ad veya Link</button>
           <button type="button" class="qi-tab" role="tab" id="qiTabPaste" aria-selected="false" aria-controls="qiPanelPaste" data-qi-tab="paste">Google Scholar / BibTeX Yapıştır</button>
         </div>
 
         <div class="qi-panel" id="qiPanelDoi" role="tabpanel" aria-labelledby="qiTabDoi">
           <form class="qi-form" id="doiForm" novalidate>
             <label class="field qi-input">
-              <span class="sr-only">DOI veya ISBN</span>
-              <input type="text" id="doiInput" placeholder="DOI numarası, makale linki veya kitap ISBN kodu yapıştır" autocomplete="off" spellcheck="false">
+              <span class="sr-only">DOI, ISBN, ISSN, makale/kitap adı veya web linki</span>
+              <input type="text" id="doiInput" placeholder="DOI, ISBN, ISSN, makale/kitap adı veya web linki yapıştır" autocomplete="off" spellcheck="false">
             </label>
             <button type="submit" class="btn btn-primary" id="doiFetchBtn">Bilgileri Otomatik Getir</button>
           </form>
@@ -527,9 +528,12 @@
             <span class="chip-label">Denemek için tıkla:</span>
             <button type="button" class="chip" data-doi-example="10.1016/j.compedu.2020.103982">Örnek DOI: 10.1016/j.compedu.2020.103982</button>
             <button type="button" class="chip" data-doi-example="9780140449136">Örnek ISBN: 9780140449136</button>
+            <button type="button" class="chip" data-doi-example="2146-5959">Örnek ISSN: 2146-5959</button>
+            <button type="button" class="chip chip-text" data-doi-example="Uzaktan eğitim akademik başarı">Örnek ad: Uzaktan eğitim akademik başarı</button>
           </div>
-          <p class="fine-print">DOI, makalelerin başındaki “10.” ile başlayan kimlik numarasıdır (örn. 10.xxxx/…). ISBN, kitabın arka kapağındaki 10 ya da 13 haneli numaradır. Bilgiler ücretsiz Crossref ve Open Library kaynaklarından alınır; yalnızca yapıştırdığın numara gönderilir, tez verilerin gönderilmez.</p>
+          <p class="fine-print">Ne yapıştırdığını bilmene gerek yok, biz anlarız. <strong>DOI</strong>, makalelerin başındaki “10.” ile başlayan kimlik numarasıdır (örn. 10.xxxx/…). <strong>ISBN</strong>, kitabın arka kapağındaki 10 ya da 13 haneli numaradır. <strong>ISSN</strong>, derginin 8 haneli kodudur (örn. 2146-5959); onu yapıştırırsan dergiyi bulur, içindeki makalelerden seçmeni sağlarız. Numaran yoksa <strong>makalenin ya da kitabın adını</strong> yazman da yeterli. Bilgiler ücretsiz Crossref, Open Library ve Google Books kaynaklarından alınır; yalnızca kutuya yazdığın bilgi gönderilir, tez verilerin gönderilmez.</p>
           <p class="qi-status" id="doiStatus" role="status" aria-live="polite" hidden></p>
+          <div class="qi-results" id="qiResults" hidden></div>
         </div>
 
         <div class="qi-panel" id="qiPanelPaste" role="tabpanel" aria-labelledby="qiTabPaste" hidden>
@@ -950,7 +954,7 @@
     </section>
 
     <footer class="site-footer">
-      <span>Tezname · Yazdıkların yalnızca bu cihazda saklanır.</span>
+      <span class="footer-brand"><img src="./iibf-logo.png" alt="KSÜ İİBF Logosu" class="footer-logo" width="26" height="30"> Tezname · KSÜ İktisadi ve İdari Bilimler Fakültesi · Verileriniz cihazınızdan çıkmaz.</span>
       <span id="footerSaved"></span>
     </footer>
   </main>
@@ -959,7 +963,7 @@
   <div class="wizard-backdrop" id="wizardBackdrop" hidden>
     <div class="wizard" role="dialog" aria-modal="true" aria-labelledby="wizardTitle">
       <div class="wizard-top">
-        <div class="wizard-brand"><span class="brand-mark" aria-hidden="true">T</span><span><strong>Tezname</strong><small>Akademik tez atölyesi</small></span></div>
+        <div class="wizard-brand"><span class="brand-logo-badge"><img src="./iibf-logo.png" alt="KSÜ İİBF Logosu" class="brand-logo" width="42" height="49"></span><span><strong>Tezname</strong><small>KSÜ İİBF · Tez Atölyesi</small></span></div>
         <button class="icon-btn" id="wizardClose" aria-label="Sihirbazı kapat" title="Daha sonra devam et">✕</button>
       </div>
       <div class="wizard-progress" id="wizardProgress" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
@@ -1005,6 +1009,6 @@
     </div>
   </div>
 
-  <script src="./app.js"></script>
+  <script src="./app.js?v=5"></script>
 </body>
 </html>

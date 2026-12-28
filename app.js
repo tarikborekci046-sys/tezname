@@ -541,7 +541,7 @@
     $('#themeBtn').setAttribute('aria-label', dark ? 'Açık temaya geç' : 'Koyu temaya geç');
     $('#themeBtnMobile').setAttribute('aria-label', dark ? 'Açık temaya geç' : 'Koyu temaya geç');
     var meta = $('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', dark ? '#11151D' : '#14213D');
+    if (meta) meta.setAttribute('content', dark ? '#081428' : '#0B3B82');
   }
   function toggleTheme() {
     var next = currentTheme() === 'dark' ? 'light' : 'dark';
@@ -3715,8 +3715,8 @@
     return decodeEntities(String(s || '')).replace(/\s+/g, ' ').trim();
   }
 
-  /* ---- DOI / ISBN algılama ---- */
-  function detectDoiOrIsbn(raw) {
+  /* ---- Evrensel algılama: DOI / ISSN / ISBN / BibTeX / web linki / ad ---- */
+  function detectQuickImport(raw) {
     var s = String(raw || '').trim();
     if (!s) return null;
     var m = s.match(/10\.\d{4,9}\/[^\s"'<>]+/);
@@ -3726,10 +3726,18 @@
       doi = doi.replace(/[.,;:)\]}>]+$/, '');
       return { kind: 'doi', value: doi };
     }
+    if (/^\s*@\s*[A-Za-z]+\s*[{(]/.test(s)) return { kind: 'bibtex', value: s };
+    var issnClean = s.replace(/^\s*\(?\s*(?:e-?|p-?|print\s+|online\s+)?issn\s*(?:\(online\)|\(print\))?\s*:?\s*/i, '').replace(/\)\s*$/, '').trim();
+    var im = issnClean.match(/^(\d{4})[\s\-–—]?(\d{3}[\dXx])$/);
+    if (im) return { kind: 'issn', value: im[1] + '-' + im[2].toUpperCase() };
     var cleaned = s.replace(/^\s*isbn(-1[03])?\s*:?\s*/i, '').replace(/[\s\-–—]/g, '');
     if (/^\d{9}[\dXx]$/.test(cleaned) || /^\d{13}$/.test(cleaned)) return { kind: 'isbn', value: cleaned.toUpperCase() };
+    if (/^https?:\/\/\S+$/i.test(s)) return { kind: 'url', value: s };
+    if (/^www\.[^\s\/]+\.\S*$/i.test(s)) return { kind: 'url', value: 'https://' + s };
+    if (s.length >= 3) return { kind: 'title', value: s };
     return null;
   }
+  function detectDoiOrIsbn(raw) { return detectQuickImport(raw); }
 
   function fetchJSON(url, timeoutMs) {
     var ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
@@ -3746,6 +3754,37 @@
     });
   }
 
+  /* DOI: önce Crossref; ağ hatasında doi.org üzerinden CSL-JSON dene */
+  function fetchDoiViaDoiOrg(doi) {
+    var ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, 15000);
+    var opts = { headers: { Accept: 'application/vnd.citationstyles.csl+json' } };
+    if (ctrl) opts.signal = ctrl.signal;
+    return fetch('https://doi.org/' + encodeURIComponent(doi).replace(/%2F/gi, '/'), opts).then(function (res) {
+      clearTimeout(timer);
+      if (res.status === 404) { var e = new Error('notfound'); e.code = 'notfound'; throw e; }
+      if (!res.ok) { var e2 = new Error('http ' + res.status); e2.code = 'http'; throw e2; }
+      return res.json();
+    }, function (err) {
+      clearTimeout(timer);
+      var e3 = new Error('network'); e3.code = err && err.name === 'AbortError' ? 'timeout' : 'network';
+      throw e3;
+    }).then(function (data) {
+      if (!data || typeof data !== 'object') { var e = new Error('notfound'); e.code = 'notfound'; throw e; }
+      return data.message && data.message.DOI ? data.message : data;
+    });
+  }
+
+  function fetchDoiRecord(doi) {
+    return fetchJSON('https://api.crossref.org/works/' + encodeURIComponent(doi)).then(function (data) {
+      if (!data || !data.message) { var e = new Error('notfound'); e.code = 'notfound'; throw e; }
+      return data.message;
+    }, function (err) {
+      if (err && err.code === 'notfound') throw err;
+      return fetchDoiViaDoiOrg(doi);
+    });
+  }
+
   function crossrefTypeToForm(t) {
     t = String(t || '');
     if (/^(book|monograph|edited-book|reference-book|book-set|book-chapter)$/.test(t)) return 'book';
@@ -3754,11 +3793,18 @@
     return 'article';
   }
 
+  function firstMeta(v) {
+    // Crossref dizileri, doi.org CSL-JSON ise düz metin döndürür
+    if (Array.isArray(v)) return v[0] || '';
+    return typeof v === 'string' ? v : '';
+  }
+
   function crossrefToSource(msg) {
     var type = crossrefTypeToForm(msg.type);
     var authors = (msg.author || msg.editor || []).map(function (a) {
       if (a.family) return a.given ? a.family + ', ' + a.given : a.family;
       if (a.name) return 'kurum: ' + a.name;
+      if (a.literal) return a.literal;
       return '';
     }).filter(Boolean).join('; ');
     var year = '';
@@ -3767,9 +3813,9 @@
       var dp = dates[i] && dates[i]['date-parts'] && dates[i]['date-parts'][0];
       if (dp && dp[0]) year = String(dp[0]);
     }
-    var title = cleanMetaText((msg.title || [])[0] || '');
-    if (msg.subtitle && msg.subtitle[0] && title && title.indexOf(cleanMetaText(msg.subtitle[0])) < 0) title += ': ' + cleanMetaText(msg.subtitle[0]);
-    var container = cleanMetaText((msg['container-title'] || [])[0] || '');
+    var title = cleanMetaText(firstMeta(msg.title));
+    if (firstMeta(msg.subtitle) && title && title.indexOf(cleanMetaText(firstMeta(msg.subtitle))) < 0) title += ': ' + cleanMetaText(firstMeta(msg.subtitle));
+    var container = cleanMetaText(firstMeta(msg['container-title']));
     var s = { type: type, authors: authors, year: year, title: title, doi: msg.DOI || '' };
     if (type === 'book') {
       s.publisher = cleanMetaText(msg.publisher || '');
@@ -3803,6 +3849,18 @@
     };
   }
 
+  function googleBooksToSource(vi) {
+    var title = cleanMetaText(vi.title || '');
+    var sub = cleanMetaText(vi.subtitle || '');
+    if (sub && title.indexOf(sub) < 0) title += ': ' + sub;
+    var ym = String(vi.publishedDate || '').match(/\b(1[5-9]\d{2}|20\d{2})\b/);
+    return {
+      type: 'book', title: title,
+      authors: (vi.authors || []).map(function (a) { return cleanMetaText(a); }).filter(Boolean).join('; '),
+      year: ym ? ym[1] : '', publisher: cleanMetaText(vi.publisher || ''), city: ''
+    };
+  }
+
   function applyImportedSource(s) {
     fillSourceForm({ type: s.type || 'article' });
     $('#srcType').value = s.type || 'article';
@@ -3822,26 +3880,280 @@
     return 'Bilgilere şu an ulaşılamadı (internet bağlantısı ya da kaynak servisi yanıt vermiyor olabilir). Biraz sonra tekrar dene ya da bilgileri aşağıdaki forma elle yazabilirsin.';
   }
 
+  function scrollToSourceForm() {
+    var f = $('#sourceForm');
+    if (f) f.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  /* ---- Sonuç kartları (ISSN dergi paneli, ad ile arama) ---- */
+  var qiItems = [];
+  var qiJournalTitle = '';
+
+  function clearQiResults() {
+    var box = $('#qiResults');
+    if (!box) return;
+    box.hidden = true;
+    box.innerHTML = '';
+    qiItems = [];
+  }
+
+  function qiAuthorsText(item) {
+    var list = (item.author || item.editor || []).map(function (a) {
+      if (a.family) return a.given ? a.given + ' ' + a.family : a.family;
+      return a.name || a.literal || '';
+    }).filter(Boolean);
+    if (!list.length) return '';
+    return list.length > 3 ? list.slice(0, 3).join(', ') + ' ve diğerleri' : list.join(', ');
+  }
+
+  function qiYearText(item) {
+    var dates = [item.issued, item['published-print'], item['published-online'], item.published, item.created];
+    for (var i = 0; i < dates.length; i++) {
+      var dp = dates[i] && dates[i]['date-parts'] && dates[i]['date-parts'][0];
+      if (dp && dp[0]) return String(dp[0]);
+    }
+    return '';
+  }
+
+  function qiCardHtml(item, idx, showContainer) {
+    var title = cleanMetaText(firstMeta(item.title)) || '(Başlıksız kayıt)';
+    var meta = [];
+    var au = qiAuthorsText(item);
+    if (au) meta.push(au);
+    var y = qiYearText(item);
+    if (y) meta.push(y);
+    if (showContainer) {
+      var c = cleanMetaText(firstMeta(item['container-title']) || item.publisher || '');
+      if (c) meta.push(c);
+    }
+    if (item.volume) meta.push('Cilt ' + item.volume + (item.issue ? ', Sayı ' + item.issue : ''));
+    else if (item.issue) meta.push('Sayı ' + item.issue);
+    var doi = item.DOI ? '<span class="qi-card-doi">DOI: ' + esc(item.DOI) + '</span>' : '';
+    return '<li class="qi-card">' +
+      '<div class="qi-card-body">' +
+        '<p class="qi-card-title">' + esc(title) + '</p>' +
+        (meta.length ? '<p class="qi-card-meta">' + esc(meta.join(' · ')) + '</p>' : '') +
+        doi +
+      '</div>' +
+      '<button type="button" class="btn btn-outline btn-sm qi-fill" data-qi-fill="' + idx + '">Forma Doldur</button>' +
+    '</li>';
+  }
+
+  function qiCardsHtml(items, showContainer, startIdx) {
+    return '<ul class="qi-cards">' + items.map(function (it, i) { return qiCardHtml(it, startIdx + i, showContainer); }).join('') + '</ul>';
+  }
+
+  function renderIssnPanel(issn, journal, items) {
+    var box = $('#qiResults');
+    qiItems = items.slice();
+    var name = cleanMetaText(journal && journal.title || '') || 'Dergi';
+    var publisher = cleanMetaText(journal && journal.publisher || '');
+    qiJournalTitle = name;
+    var html = '<div class="qi-journal">' +
+      '<p class="qi-journal-label">ISSN ' + esc(issn) + ' · Dergi bulundu</p>' +
+      '<p class="qi-journal-name">' + esc(name) + (publisher ? ' <span class="qi-journal-pub">— ' + esc(publisher) + '</span>' : '') + '</p>' +
+      '<p class="qi-journal-note">Dergi adı aşağıdaki forma yazıldı. Kaynakçan için bu dergideki makalelerden birini seçebilir ya da dergi içinde arama yapabilirsin.</p>' +
+      '<form class="qi-jsearch" id="qiJournalSearchForm" novalidate>' +
+        '<label class="field qi-input"><span class="sr-only">Bu dergi içinde makale ara</span>' +
+        '<input type="search" id="qiJournalSearchInput" placeholder="Bu dergi içinde makale ara (örn. konu ya da başlık)" autocomplete="off"></label>' +
+        '<button type="submit" class="btn btn-outline btn-sm" id="qiJournalSearchBtn">Bu dergi içinde makale ara</button>' +
+      '</form>' +
+    '</div>' +
+    '<div id="qiJournalArticles">' + qiJournalArticlesHtml(items, '') + '</div>';
+    box.innerHTML = html;
+    box.hidden = false;
+    box.setAttribute('data-issn', issn);
+  }
+
+  function qiJournalArticlesHtml(items, q) {
+    if (!items.length) {
+      return '<p class="qi-empty">' + (q ? '“' + esc(q) + '” için bu dergide makale bulunamadı. Farklı bir kelime dene.' : 'Bu dergi için listelenecek makale bulunamadı. Dergi adını formda kullanabilirsin.') + '</p>';
+    }
+    return '<p class="qi-results-head">' + (q ? '“' + esc(q) + '” için bulunan makaleler' : 'Bu dergideki son makaleler') + '</p>' + qiCardsHtml(items, false, 0);
+  }
+
+  function renderTitleResults(query, items) {
+    var box = $('#qiResults');
+    qiItems = items.slice();
+    if (!items.length) {
+      box.innerHTML = '<p class="qi-empty">“' + esc(query) + '” için sonuç bulunamadı. Başlığı daha kısa yazmayı ya da İngilizce adını denemeyi dene; bilgileri aşağıdaki forma elle de yazabilirsin.</p>';
+    } else {
+      box.innerHTML = '<p class="qi-results-head">“' + esc(query) + '” için bulunan kaynaklar — doğru olanı seçip “Forma Doldur” düğmesine bas:</p>' + qiCardsHtml(items, true, 0);
+    }
+    box.hidden = false;
+    box.removeAttribute('data-issn');
+  }
+
+  function searchJournalWorks(issn, q) {
+    var target = $('#qiJournalArticles');
+    var btn = $('#qiJournalSearchBtn');
+    if (!target) return;
+    if (btn) btn.disabled = true;
+    target.innerHTML = '<p class="qi-empty">Dergi içinde aranıyor…</p>';
+    var url = 'https://api.crossref.org/journals/' + encodeURIComponent(issn) + '/works?rows=6' + (q ? '&query=' + encodeURIComponent(q) : '&sort=published&order=desc');
+    fetchJSON(url).then(function (data) {
+      var items = (data && data.message && data.message.items) || [];
+      qiItems = items.slice();
+      target.innerHTML = qiJournalArticlesHtml(items, q);
+    }, function (err) {
+      target.innerHTML = '<p class="qi-empty">' + esc(networkErrorMessage(err)) + '</p>';
+    }).then(function () { if (btn) btn.disabled = false; });
+  }
+
+  function fillFromQiItem(idx) {
+    var item = qiItems[idx];
+    if (!item) return;
+    var s = crossrefToSource(item);
+    if (s.type === 'article' && !s.journal && qiJournalTitle && $('#qiResults').getAttribute('data-issn')) s.journal = qiJournalTitle;
+    applyImportedSource(s);
+    var msg = 'Seçtiğin kaynağın bilgileri forma dolduruldu! Kontrol edip “Kaynakçaya Kaydet” düğmesine basabilirsin.';
+    toast(msg, 'success');
+    scrollToSourceForm();
+  }
+
+  function todayTurkish() {
+    var months = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
+    var d = new Date();
+    return d.getDate() + ' ' + months[d.getMonth()] + ' ' + d.getFullYear();
+  }
+
+  function lookupIssn(issn) {
+    var base = 'https://api.crossref.org/journals/' + encodeURIComponent(issn);
+    return Promise.all([
+      fetchJSON(base).then(function (d) { return d && d.message; }, function (err) { if (err && err.code === 'notfound') return null; throw err; }),
+      fetchJSON(base + '/works?rows=6&sort=published&order=desc').then(function (d) { return (d && d.message && d.message.items) || []; }, function (err) { if (err && err.code === 'notfound') return []; throw err; })
+    ]).then(function (res) {
+      var journal = res[0], items = res[1];
+      if (!journal) {
+        setQiStatus('#doiStatus', 'Bu ISSN için dergi bulunamadı: ' + issn + '. Numarayı kontrol et ya da derginin adını yazarak aramayı dene.', 'err');
+        return false;
+      }
+      var jTitle = cleanMetaText(journal.title || '');
+      applyImportedSource({ type: 'article', journal: jTitle });
+      renderIssnPanel(issn, journal, items);
+      setQiStatus('#doiStatus', '✓ ISSN ' + issn + ' bir dergi kodu: ' + jTitle + (journal.publisher ? ' — ' + cleanMetaText(journal.publisher) : '') + '. Dergi adı forma yazıldı. Aşağıdaki listeden kullandığın makaleyi seçip “Forma Doldur” düğmesine basabilirsin.', 'ok');
+      return false;
+    }, function (err) {
+      setQiStatus('#doiStatus', networkErrorMessage(err), 'err');
+      return false;
+    });
+  }
+
+  function lookupIsbn(isbn) {
+    var olErr = null;
+    return fetchJSON('https://openlibrary.org/api/books?bibkeys=ISBN:' + encodeURIComponent(isbn) + '&format=json&jscmd=data').then(function (data) {
+      return (data && data['ISBN:' + isbn]) || null;
+    }, function (err) { olErr = err; return null; }).then(function (rec) {
+      if (rec) {
+        applyImportedSource(openLibraryToSource(rec));
+        var msg = 'Kitap bilgileri Open Library’den otomatik dolduruldu! Kontrol edip “Kaynakçaya Kaydet” düğmesine basabilirsin.';
+        setQiStatus('#doiStatus', '✓ ' + msg, 'ok');
+        toast(msg, 'success');
+        return true;
+      }
+      setQiStatus('#doiStatus', 'Open Library’de bulunamadı, Google Books’ta aranıyor: ' + isbn + ' …', 'loading');
+      var gbErr = null;
+      // Önce CORS destekli Google Books GData JSON akışı denenir (volumes API anahtarsız isteklerde şu an kota hatası/429 veriyor);
+      // GData'ya ulaşılamazsa Google Books volumes API denenir.
+      var gdataOk = false;
+      return fetchJSON('https://www.google.com/books/feeds/volumes?q=isbn:' + encodeURIComponent(isbn) + '&alt=json').then(function (data) {
+        gdataOk = !!(data && data.feed);
+        var entries = (data && data.feed && data.feed.entry) || [];
+        var pick = function (e, k) { return (e[k] || []).map(function (x) { return x && x.$t; }).filter(Boolean); };
+        for (var j = 0; j < entries.length; j++) {
+          var e = entries[j];
+          var ids = pick(e, 'dc$identifier').join(' ').replace(/-/g, '');
+          if (ids.indexOf(isbn) < 0 && entries.length > 1) continue;
+          var t = pick(e, 'dc$title')[0];
+          if (!t) continue;
+          return { title: t, authors: pick(e, 'dc$creator'), publishedDate: pick(e, 'dc$date')[0] || '', publisher: pick(e, 'dc$publisher').join(', ') };
+        }
+        return null;
+      }, function (err) { gbErr = err; return null; }).then(function (gv) {
+        if (gv || gdataOk) return gv;
+        return fetchJSON('https://www.googleapis.com/books/v1/volumes?q=isbn:' + encodeURIComponent(isbn)).then(function (data) {
+          var items = (data && data.items) || [];
+          for (var i = 0; i < items.length; i++) {
+            if (items[i] && items[i].volumeInfo && items[i].volumeInfo.title) { gbErr = null; return items[i].volumeInfo; }
+          }
+          return null;
+        }, function (err) { gbErr = err; return null; });
+      }).then(function (vi) {
+        if (vi) {
+          applyImportedSource(googleBooksToSource(vi));
+          var msg2 = 'Kitap bilgileri Google Books’tan otomatik dolduruldu! Kontrol edip “Kaynakçaya Kaydet” düğmesine basabilirsin.';
+          setQiStatus('#doiStatus', '✓ ' + msg2, 'ok');
+          toast(msg2, 'success');
+          return true;
+        }
+        if (gbErr && olErr && gbErr.code !== 'notfound') setQiStatus('#doiStatus', networkErrorMessage(gbErr), 'err');
+        else setQiStatus('#doiStatus', 'Bu ISBN için kayıt bulunamadı: ' + isbn + '. Türkçe kitaplarda bu olabilir. Kitabın adını bu kutuya yazıp aramayı dene ya da bilgileri aşağıdaki forma elle yaz.', 'err');
+        return false;
+      });
+    });
+  }
+
+  function lookupTitle(query) {
+    return fetchJSON('https://api.crossref.org/works?query=' + encodeURIComponent(query) + '&rows=5').then(function (data) {
+      var items = ((data && data.message && data.message.items) || []).filter(function (it) { return it && (firstMeta(it.title) || it.DOI); }).slice(0, 5);
+      renderTitleResults(query, items);
+      if (items.length) setQiStatus('#doiStatus', '✓ “' + query + '” için ' + items.length + ' sonuç bulundu. Aşağıdan doğru kaynağı seçip “Forma Doldur” düğmesine bas.', 'ok');
+      else setQiStatus('#doiStatus', '“' + query + '” için sonuç bulunamadı.', 'err');
+      return false;
+    }, function (err) {
+      setQiStatus('#doiStatus', networkErrorMessage(err), 'err');
+      return false;
+    });
+  }
+
+  function importBibTeXFromBox(text) {
+    var s = null;
+    try {
+      var entry = parseBibTeXEntry(text);
+      if (entry) s = bibTeXToSource(entry);
+    } catch (e) { s = null; }
+    if (!s || !(s.title || s.authors)) {
+      setQiStatus('#doiStatus', 'BibTeX kaydını anlayamadım. Metni olduğu gibi kopyalayıp tekrar dene ya da bilgileri aşağıdaki forma elle yaz.', 'err');
+      return false;
+    }
+    applyImportedSource(s);
+    var msg = 'BibTeX kaydı ayrıştırılıp forma dolduruldu! Kontrol edip “Kaynakçaya Kaydet” düğmesine basabilirsin.';
+    setQiStatus('#doiStatus', '✓ ' + msg, 'ok');
+    toast(msg, 'success');
+    return true;
+  }
+
+  function importWebUrl(url) {
+    var host = '';
+    try { host = new URL(url).hostname.replace(/^www\./i, ''); } catch (e) { host = ''; }
+    applyImportedSource({ type: 'web', url: url, site: host, access: todayTurkish() });
+    var msg = 'Web adresi forma eklendi; sayfa başlığını ve varsa yazarı ekleyip kaydedebilirsin.';
+    setQiStatus('#doiStatus', '✓ ' + msg, 'ok');
+    toast(msg, 'success');
+    return true;
+  }
+
   function runDoiIsbnLookup(value) {
     var input = $('#doiInput');
     if (value != null) input.value = value;
-    var det = detectDoiOrIsbn(input.value);
+    clearQiResults();
+    qiJournalTitle = '';
+    var det = detectQuickImport(input.value);
     if (!det) {
-      setQiStatus('#doiStatus', input.value.trim() ? 'Bu bir DOI ya da ISBN gibi görünmüyor. DOI “10.” ile başlar (örn. 10.1016/j.compedu.2020.103982), ISBN ise 10 veya 13 haneli bir sayıdır (örn. 9780140449136). Kontrol edip tekrar dene.' : 'Önce bir DOI numarası, makale linki ya da ISBN kodu yapıştır.', 'err');
+      setQiStatus('#doiStatus', input.value.trim() ? 'Bunu anlayamadım. DOI, ISBN, ISSN (örn. 2146-5959), makale/kitap adı ya da bir web linki yapıştırabilirsin.' : 'Önce bir DOI, ISBN, ISSN, makale/kitap adı ya da web linki yapıştır.', 'err');
       input.focus();
       return Promise.resolve(false);
     }
     var btn = $('#doiFetchBtn');
     btn.disabled = true;
-    setQiStatus('#doiStatus', det.kind === 'doi' ? 'DOI aranıyor: ' + det.value + ' …' : 'ISBN aranıyor: ' + det.value + ' …', 'loading');
     var p;
     if (det.kind === 'doi') {
-      p = fetchJSON('https://api.crossref.org/works/' + encodeURIComponent(det.value)).then(function (data) {
-        if (!data || !data.message) { var e = new Error('notfound'); e.code = 'notfound'; throw e; }
-        var s = crossrefToSource(data.message);
+      setQiStatus('#doiStatus', 'DOI aranıyor: ' + det.value + ' …', 'loading');
+      p = fetchDoiRecord(det.value).then(function (rec) {
+        var s = crossrefToSource(rec);
         applyImportedSource(s);
         var label = { article: 'Makale', book: 'Kitap', conference: 'Bildiri', thesis: 'Tez' }[s.type] || 'Kaynak';
-        var msg = label + ' bilgileri Crossref’ten otomatik dolduruldu! Kontrol edip “Kaynakçaya Kaydet” düğmesine basabilirsin.';
+        var msg = label + ' bilgileri otomatik dolduruldu! Kontrol edip “Kaynakçaya Kaydet” düğmesine basabilirsin.';
         setQiStatus('#doiStatus', '✓ ' + msg, 'ok');
         toast(msg, 'success');
         return true;
@@ -3850,25 +4162,23 @@
         else setQiStatus('#doiStatus', networkErrorMessage(err), 'err');
         return false;
       });
+    } else if (det.kind === 'issn') {
+      setQiStatus('#doiStatus', 'ISSN aranıyor: ' + det.value + ' …', 'loading');
+      p = lookupIssn(det.value);
+    } else if (det.kind === 'isbn') {
+      setQiStatus('#doiStatus', 'ISBN aranıyor: ' + det.value + ' …', 'loading');
+      p = lookupIsbn(det.value);
+    } else if (det.kind === 'bibtex') {
+      p = Promise.resolve(importBibTeXFromBox(det.value));
+    } else if (det.kind === 'url') {
+      p = Promise.resolve(importWebUrl(det.value));
     } else {
-      p = fetchJSON('https://openlibrary.org/api/books?bibkeys=ISBN:' + encodeURIComponent(det.value) + '&format=json&jscmd=data').then(function (data) {
-        var rec = data && data['ISBN:' + det.value];
-        if (!rec) { var e = new Error('notfound'); e.code = 'notfound'; throw e; }
-        var s = openLibraryToSource(rec);
-        applyImportedSource(s);
-        var msg = 'Kitap bilgileri Open Library’den otomatik dolduruldu! Kontrol edip “Kaynakçaya Kaydet” düğmesine basabilirsin.';
-        setQiStatus('#doiStatus', '✓ ' + msg, 'ok');
-        toast(msg, 'success');
-        return true;
-      }, function (err) {
-        if (err && err.code === 'notfound') setQiStatus('#doiStatus', 'Bu ISBN için kayıt bulunamadı: ' + det.value + '. Numarayı kontrol et ya da kitabın bilgilerini aşağıdaki forma elle yaz.', 'err');
-        else setQiStatus('#doiStatus', networkErrorMessage(err), 'err');
-        return false;
-      });
+      setQiStatus('#doiStatus', '“' + det.value + '” adı ile kaynak aranıyor …', 'loading');
+      p = lookupTitle(det.value);
     }
     return p.then(function (ok) {
       btn.disabled = false;
-      if (ok) { var f = $('#sourceForm'); if (f) f.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+      if (ok) scrollToSourceForm();
       return ok;
     }, function () { btn.disabled = false; setQiStatus('#doiStatus', networkErrorMessage(null), 'err'); return false; });
   }
@@ -4392,6 +4702,21 @@
     $$('[data-doi-example]').forEach(function (b) {
       b.addEventListener('click', function () { runDoiIsbnLookup(b.getAttribute('data-doi-example')); });
     });
+    var qiBox = $('#qiResults');
+    if (qiBox) {
+      qiBox.addEventListener('click', function (e) {
+        var b = e.target.closest && e.target.closest('[data-qi-fill]');
+        if (b) fillFromQiItem(parseInt(b.getAttribute('data-qi-fill'), 10));
+      });
+      qiBox.addEventListener('submit', function (e) {
+        if (e.target && e.target.id === 'qiJournalSearchForm') {
+          e.preventDefault();
+          var issn = qiBox.getAttribute('data-issn');
+          var inp = $('#qiJournalSearchInput');
+          if (issn) searchJournalWorks(issn, inp ? inp.value.trim() : '');
+        }
+      });
+    }
     $('#pasteParseBtn').addEventListener('click', function () { runSmartPaste(); });
     $$('[data-paste-example]').forEach(function (b) {
       b.addEventListener('click', function () { runSmartPaste(PASTE_EXAMPLES[b.getAttribute('data-paste-example')]); });
