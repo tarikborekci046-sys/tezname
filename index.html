@@ -1,0 +1,660 @@
+<!DOCTYPE html>
+<html lang="tr" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Tezname: üniversite öğrencileri için tez planlama, yazım, kaynakça ve biçimsel kontrol aracı.">
+  <meta name="theme-color" content="#14213D">
+  <title>Tezname — Akademik Tez Atölyesi</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%2314213D'/%3E%3Cpath d='M14 20h36v6H35v26h-6V26H14z' fill='%23B08938'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./styles.css">
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem('tezYardimcisi.tema');
+        if (!t && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) t = 'dark';
+        if (t === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <a class="skip-link" href="#main">İçeriğe geç</a>
+
+  <header class="topbar" id="topbar">
+    <button class="icon-btn menu-btn" id="menuBtn" aria-label="Menüyü aç" aria-controls="sidebar" aria-expanded="false">
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+    </button>
+    <div class="brand brand-mobile">
+      <span class="brand-mark" aria-hidden="true">T</span>
+      <span class="brand-text"><strong>Tezname</strong></span>
+    </div>
+    <span class="topbar-title" id="topbarTitle">Genel Bakış</span>
+    <button class="icon-btn theme-btn-mobile" id="themeBtnMobile" aria-label="Koyu temaya geç" title="Temayı değiştir">
+      <svg class="i-moon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" fill="currentColor"/></svg>
+      <svg class="i-sun" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+    </button>
+  </header>
+
+  <div class="backdrop" id="backdrop" hidden></div>
+
+  <aside class="sidebar" id="sidebar" aria-label="Ana menü">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">T</span>
+      <span class="brand-text"><strong>Tezname</strong><small>Akademik tez atölyesi</small></span>
+    </div>
+
+    <nav class="nav" id="nav">
+      <button class="nav-item active" data-view="dashboard" aria-current="page">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="5" rx="1.5"/><rect x="13" y="10" width="8" height="11" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/></svg>
+        <span>Genel Bakış &amp; Yol Haritası</span>
+      </button>
+      <button class="nav-item" data-view="writing">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0-3-3L5 17v3z"/><path d="M13.5 6.5l3 3"/></svg>
+        <span>Tez İskeleti &amp; Yazım</span>
+      </button>
+      <button class="nav-item" data-view="references">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3V4z"/><path d="M5 17a3 3 0 0 1 3-3h11"/><path d="M9 8h6"/></svg>
+        <span>Kaynakça &amp; Atıf</span>
+      </button>
+      <button class="nav-item" data-view="design">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/><path d="M8.5 11h5M11 8.5v5"/></svg>
+        <span>Araştırma Tasarımı &amp; Özet</span>
+      </button>
+      <button class="nav-item" data-view="checklist">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4.5V3h6v1.5"/><path d="M8.5 12l2 2 4.5-4.5"/></svg>
+        <span>YÖK &amp; Biçimsel Kontrol</span>
+      </button>
+      <button class="nav-item" data-view="focus">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2"/><path d="M9 2h6"/></svg>
+        <span>Pomodoro &amp; Yedekleme</span>
+      </button>
+    </nav>
+
+    <div class="sidebar-progress">
+      <div class="sp-row"><span>Genel ilerleme</span><strong id="sideProgressText">%0</strong></div>
+      <div class="bar"><div class="bar-fill" id="sideProgressBar"></div></div>
+      <p class="sp-saved" id="savedIndicator">Tüm değişiklikler otomatik kaydedilir</p>
+    </div>
+
+    <div class="sidebar-actions">
+      <button class="btn btn-gold btn-block" id="sampleBtn">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.2 5.3L20 9l-4.3 3.8L17 19l-5-3-5 3 1.3-6.2L4 9l5.8-.7z"/></svg>
+        Örnek Tez Yükle
+      </button>
+      <div class="side-row">
+        <button class="btn btn-ghost btn-sm" id="themeBtn" aria-label="Koyu temaya geç">
+          <svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" fill="currentColor"/></svg>
+          <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          <span id="themeLabel">Koyu tema</span>
+        </button>
+        <button class="btn btn-ghost btn-sm btn-danger-text" id="resetBtn">Sıfırla</button>
+      </div>
+    </div>
+  </aside>
+
+  <main class="main" id="main" tabindex="-1">
+
+    <!-- ============ GENEL BAKIŞ ============ -->
+    <section class="view" id="view-dashboard" data-view="dashboard">
+      <div class="page-head">
+        <p class="eyebrow">Genel Bakış &amp; Yol Haritası</p>
+        <h1 id="dashTitle">Tezinize hoş geldiniz</h1>
+        <p class="lead" id="dashSubtitle">Tez bilgilerinizi girin, yol haritasındaki adımları işaretleyerek ilerlemenizi takip edin.</p>
+      </div>
+
+      <div class="kpi-grid" id="kpiGrid">
+        <article class="kpi">
+          <span class="kpi-label">Teslime Kalan Gün</span>
+          <strong class="kpi-value" id="kpiDays">—</strong>
+          <span class="kpi-note" id="kpiDaysNote">Hedef tarih girilmedi</span>
+        </article>
+        <article class="kpi">
+          <span class="kpi-label">Genel İlerleme</span>
+          <strong class="kpi-value" id="kpiProgress">%0</strong>
+          <div class="bar bar-sm"><div class="bar-fill" id="kpiProgressBar"></div></div>
+          <span class="kpi-note" id="kpiProgressNote">0 / 0 görev tamamlandı</span>
+        </article>
+        <article class="kpi">
+          <span class="kpi-label">Toplam Kelime Sayısı</span>
+          <strong class="kpi-value" id="kpiWords">0</strong>
+          <span class="kpi-note" id="kpiWordsNote">0 bölüm</span>
+        </article>
+        <article class="kpi">
+          <span class="kpi-label">Kayıtlı Kaynak Sayısı</span>
+          <strong class="kpi-value" id="kpiSources">0</strong>
+          <span class="kpi-note" id="kpiSourcesNote">Kaynakçanızda</span>
+        </article>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2>Tez Bilgileri</h2>
+            <p class="muted">Bilgiler yazdıkça otomatik olarak kaydedilir.</p>
+          </div>
+        </div>
+        <form class="form-grid" id="metaForm" autocomplete="off">
+          <label class="field field-wide">
+            <span>Tez Başlığı</span>
+            <input type="text" id="metaTitle" placeholder="Örn. Uzaktan Eğitimin Üniversite Öğrencilerinin Akademik Başarısına Etkisi">
+          </label>
+          <label class="field">
+            <span>Öğrenci Adı</span>
+            <input type="text" id="metaStudent" placeholder="Ad Soyad">
+          </label>
+          <label class="field">
+            <span>Danışman</span>
+            <input type="text" id="metaAdvisor" placeholder="Örn. Prof. Dr. Ayşe Yılmaz">
+          </label>
+          <label class="field">
+            <span>Üniversite / Enstitü</span>
+            <input type="text" id="metaUniversity" placeholder="Örn. Ankara Üniversitesi, Eğitim Bilimleri Enstitüsü">
+          </label>
+          <label class="field">
+            <span>Tez Düzeyi</span>
+            <select id="metaLevel">
+              <option value="Lisans">Lisans</option>
+              <option value="Yüksek Lisans">Yüksek Lisans</option>
+              <option value="Doktora">Doktora</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Hedef Teslim Tarihi</span>
+            <input type="date" id="metaDeadline">
+          </label>
+        </form>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2>Tez Yol Haritası</h2>
+            <p class="muted">Sekiz aşamayı adım adım tamamlayın. Her aşamaya kendi görevlerinizi ekleyebilirsiniz.</p>
+          </div>
+          <div class="roadmap-summary">
+            <strong id="roadmapSummary">0 / 8 aşama</strong>
+            <span class="muted">tamamlandı</span>
+          </div>
+        </div>
+        <ol class="roadmap" id="roadmap"></ol>
+      </div>
+    </section>
+
+    <!-- ============ YAZIM ============ -->
+    <section class="view" id="view-writing" data-view="writing" hidden>
+      <div class="page-head page-head-row">
+        <div>
+          <p class="eyebrow">Tez İskeleti &amp; Yazım Atölyesi</p>
+          <h1>Bölümlerinizi planlayın, yazın</h1>
+          <p class="lead">Hazır şablonlarla başlayın, her bölüm için kelime hedefi belirleyin ve taslağınızı Word ya da Markdown olarak indirin.</p>
+        </div>
+        <div class="head-actions">
+          <button class="btn btn-primary" id="exportDocBtn">Word (.doc) İndir</button>
+          <button class="btn btn-outline" id="exportMdBtn">Markdown (.md) İndir</button>
+        </div>
+      </div>
+
+      <div class="card template-card">
+        <div class="card-head">
+          <div>
+            <h2>Hazır Bölüm Şablonları</h2>
+            <p class="muted">Alanınıza uygun bir iskelet seçin; bölümleri sonradan düzenleyebilirsiniz.</p>
+          </div>
+        </div>
+        <div class="template-grid">
+          <button class="template-btn" data-template="sosyal">
+            <strong>Sosyal Bilimler</strong>
+            <span>Giriş, literatür, yöntem, bulgular, tartışma, sonuç</span>
+          </button>
+          <button class="template-btn" data-template="fen">
+            <strong>Fen &amp; Mühendislik</strong>
+            <span>Giriş, literatür, materyal ve yöntem, bulgular, sonuçlar</span>
+          </button>
+          <button class="template-btn" data-template="saglik">
+            <strong>Sağlık Bilimleri</strong>
+            <span>Giriş, genel bilgiler, gereç ve yöntem, bulgular, tartışma</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="writing-layout">
+        <div class="card chapter-panel">
+          <div class="card-head">
+            <h2>Bölümler</h2>
+            <span class="pill" id="chapterCountPill">0 bölüm</span>
+          </div>
+          <ol class="chapter-list" id="chapterList"></ol>
+          <form class="inline-form" id="addChapterForm">
+            <input type="text" id="newChapterTitle" placeholder="Yeni bölüm adı" aria-label="Yeni bölüm adı" maxlength="160">
+            <button class="btn btn-primary btn-sm" type="submit">Ekle</button>
+          </form>
+          <div class="chapter-total" id="chapterTotal"></div>
+        </div>
+
+        <div class="card editor-panel" id="editorPanel">
+          <div class="editor-empty" id="editorEmpty">
+            <h2>Henüz bölüm yok</h2>
+            <p class="muted">Soldaki listeden yeni bir bölüm ekleyin ya da yukarıdan hazır bir şablon seçin.</p>
+          </div>
+          <div id="editorContent" hidden>
+            <div class="editor-head">
+              <label class="field editor-title-field">
+                <span>Bölüm Başlığı</span>
+                <input type="text" id="chapterTitleInput" maxlength="160">
+              </label>
+              <label class="field target-field">
+                <span>Kelime Hedefi</span>
+                <input type="number" id="chapterTargetInput" min="0" step="100" inputmode="numeric">
+              </label>
+            </div>
+
+            <div class="toolbar" role="toolbar" aria-label="Metin biçimlendirme">
+              <button type="button" data-cmd="bold" title="Kalın" aria-label="Kalın"><b>K</b></button>
+              <button type="button" data-cmd="italic" title="İtalik" aria-label="İtalik"><i>İ</i></button>
+              <button type="button" data-cmd="underline" title="Altı çizili" aria-label="Altı çizili"><u>A</u></button>
+              <span class="tb-sep"></span>
+              <button type="button" data-cmd="formatBlock" data-value="h2" title="Alt başlık" aria-label="Alt başlık">B2</button>
+              <button type="button" data-cmd="formatBlock" data-value="h3" title="Alt alt başlık" aria-label="Alt alt başlık">B3</button>
+              <button type="button" data-cmd="formatBlock" data-value="p" title="Normal paragraf" aria-label="Normal paragraf">¶</button>
+              <button type="button" data-cmd="formatBlock" data-value="blockquote" title="Alıntı" aria-label="Alıntı">❝</button>
+              <span class="tb-sep"></span>
+              <button type="button" data-cmd="insertUnorderedList" title="Madde işaretli liste" aria-label="Madde işaretli liste">• ≡</button>
+              <button type="button" data-cmd="insertOrderedList" title="Numaralı liste" aria-label="Numaralı liste">1. ≡</button>
+              <span class="tb-sep"></span>
+              <button type="button" data-cmd="removeFormat" title="Biçimlendirmeyi temizle" aria-label="Biçimlendirmeyi temizle">Tx</button>
+            </div>
+
+            <div class="editor" id="chapterEditor" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Bölüm metni" data-placeholder="Bu bölümün metnini buraya yazmaya başlayın…" spellcheck="true"></div>
+
+            <div class="editor-stats">
+              <div class="stat"><strong id="statWords">0</strong><span>kelime</span></div>
+              <div class="stat"><strong id="statChars">0</strong><span>karakter</span></div>
+              <div class="stat"><strong id="statCharsNoSpace">0</strong><span>karakter (boşluksuz)</span></div>
+              <div class="stat"><strong id="statPages">0</strong><span>tahmini sayfa</span></div>
+              <div class="stat stat-progress">
+                <div class="sp-row"><span>Hedefe göre</span><strong id="statTargetPct">%0</strong></div>
+                <div class="bar bar-sm"><div class="bar-fill" id="statTargetBar"></div></div>
+              </div>
+            </div>
+            <p class="fine-print">Tahmini sayfa hesabı, sayfa başına yaklaşık 300 kelime varsayımına dayanır.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ KAYNAKÇA ============ -->
+    <section class="view" id="view-references" data-view="references" hidden>
+      <div class="page-head">
+        <p class="eyebrow">Kaynakça &amp; Atıf Oluşturucu</p>
+        <h1>Kaynaklarınızı düzenli tutun</h1>
+        <p class="lead">Kaynak bilgilerini girin; metin içi atıf ve kaynakça girdisi seçtiğiniz stile göre anında hazırlansın.</p>
+      </div>
+
+      <div class="refs-layout">
+        <div class="card">
+          <div class="card-head">
+            <h2>Kaynak Bilgileri</h2>
+            <button class="btn btn-ghost btn-sm" id="clearSourceFormBtn" type="button">Formu Temizle</button>
+          </div>
+
+          <div class="style-switch" role="radiogroup" aria-label="Atıf stili" id="styleSwitch">
+            <button type="button" class="style-opt active" data-style="apa" role="radio" aria-checked="true">APA 7</button>
+            <button type="button" class="style-opt" data-style="ieee" role="radio" aria-checked="false">IEEE</button>
+            <button type="button" class="style-opt" data-style="mla" role="radio" aria-checked="false">MLA 9</button>
+            <button type="button" class="style-opt" data-style="chicago" role="radio" aria-checked="false">Chicago</button>
+          </div>
+
+          <form id="sourceForm" autocomplete="off" novalidate>
+            <input type="hidden" id="srcEditId" value="">
+            <div class="form-grid">
+              <label class="field">
+                <span>Kaynak Türü</span>
+                <select id="srcType">
+                  <option value="book">Kitap</option>
+                  <option value="article" selected>Akademik Makale</option>
+                  <option value="thesis">YÖK Tez</option>
+                  <option value="web">Web Sayfası</option>
+                  <option value="conference">Bildiri</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Yıl</span>
+                <input type="text" id="srcYear" placeholder="Örn. 2023" inputmode="numeric" maxlength="10">
+              </label>
+              <label class="field field-wide">
+                <span>Yazar(lar)</span>
+                <input type="text" id="srcAuthors" placeholder="Örn. Ayşe Yılmaz; Mehmet Kaya">
+                <small class="hint">Birden fazla yazarı noktalı virgül (;) ile ayırın. Kurum yazarları için başına “kurum:” yazın (örn. kurum: Millî Eğitim Bakanlığı).</small>
+              </label>
+              <label class="field field-wide">
+                <span>Başlık</span>
+                <input type="text" id="srcTitle" placeholder="Eserin başlığı">
+              </label>
+
+              <!-- Kitap -->
+              <label class="field" data-for="book">
+                <span>Yayınevi</span>
+                <input type="text" id="srcPublisher" placeholder="Örn. Pegem Akademi">
+              </label>
+              <label class="field" data-for="book">
+                <span>Yayın Yeri (isteğe bağlı)</span>
+                <input type="text" id="srcCity" placeholder="Örn. Ankara">
+              </label>
+              <label class="field" data-for="book">
+                <span>Baskı (isteğe bağlı)</span>
+                <input type="text" id="srcEdition" placeholder="Örn. 3">
+              </label>
+
+              <!-- Makale -->
+              <label class="field field-wide" data-for="article">
+                <span>Dergi Adı</span>
+                <input type="text" id="srcJournal" placeholder="Örn. Eğitim ve Bilim">
+              </label>
+              <label class="field" data-for="article">
+                <span>Cilt</span>
+                <input type="text" id="srcVolume" placeholder="Örn. 48">
+              </label>
+              <label class="field" data-for="article">
+                <span>Sayı</span>
+                <input type="text" id="srcIssue" placeholder="Örn. 214">
+              </label>
+              <label class="field" data-for="article">
+                <span>Sayfa Aralığı</span>
+                <input type="text" id="srcPages" placeholder="Örn. 115-138">
+              </label>
+              <label class="field" data-for="article web">
+                <span>DOI</span>
+                <input type="text" id="srcDoi" placeholder="Örn. 10.15390/EB.2023.12345">
+              </label>
+
+              <!-- Tez -->
+              <label class="field" data-for="thesis">
+                <span>Tez Türü</span>
+                <select id="srcThesisType">
+                  <option value="Yüksek Lisans Tezi">Yüksek Lisans Tezi</option>
+                  <option value="Doktora Tezi">Doktora Tezi</option>
+                  <option value="Tıpta Uzmanlık Tezi">Tıpta Uzmanlık Tezi</option>
+                  <option value="Sanatta Yeterlik Tezi">Sanatta Yeterlik Tezi</option>
+                </select>
+              </label>
+              <label class="field" data-for="thesis">
+                <span>Üniversite / Enstitü</span>
+                <input type="text" id="srcThesisUni" placeholder="Örn. Hacettepe Üniversitesi, Sosyal Bilimler Enstitüsü">
+              </label>
+              <label class="field" data-for="thesis">
+                <span>Tez No (isteğe bağlı)</span>
+                <input type="text" id="srcThesisNo" placeholder="Örn. 812345">
+              </label>
+
+              <!-- Web -->
+              <label class="field" data-for="web">
+                <span>Site Adı</span>
+                <input type="text" id="srcSite" placeholder="Örn. TÜİK">
+              </label>
+              <label class="field field-wide" data-for="web thesis">
+                <span>URL</span>
+                <input type="url" id="srcUrl" placeholder="https://…">
+              </label>
+              <label class="field" data-for="web">
+                <span>Erişim Tarihi (isteğe bağlı)</span>
+                <input type="text" id="srcAccess" placeholder="Örn. 12 Mart 2026">
+              </label>
+
+              <!-- Bildiri -->
+              <label class="field field-wide" data-for="conference">
+                <span>Konferans / Sempozyum Adı</span>
+                <input type="text" id="srcConference" placeholder="Örn. 5. Uluslararası Eğitim Araştırmaları Kongresi">
+              </label>
+              <label class="field" data-for="conference">
+                <span>Yer (isteğe bağlı)</span>
+                <input type="text" id="srcConfPlace" placeholder="Örn. İzmir">
+              </label>
+              <label class="field" data-for="conference">
+                <span>Sayfa Aralığı (isteğe bağlı)</span>
+                <input type="text" id="srcConfPages" placeholder="Örn. 210-225">
+              </label>
+            </div>
+
+            <div class="preview-box" aria-live="polite">
+              <div class="preview-item">
+                <div class="preview-head">
+                  <span class="preview-label">Metin İçi Atıf</span>
+                  <button type="button" class="btn btn-ghost btn-xs" id="copyInTextBtn">Kopyala</button>
+                </div>
+                <p class="preview-text" id="previewInText">—</p>
+              </div>
+              <div class="preview-item">
+                <div class="preview-head">
+                  <span class="preview-label">Kaynakça Girdisi</span>
+                  <button type="button" class="btn btn-ghost btn-xs" id="copyRefBtn">Kopyala</button>
+                </div>
+                <p class="preview-text ref-text" id="previewRef">—</p>
+              </div>
+              <p class="fine-print" id="previewNote"></p>
+            </div>
+
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary" id="saveSourceBtn">Kaynakçaya Kaydet</button>
+              <button type="button" class="btn btn-outline" id="cancelEditSourceBtn" hidden>Düzenlemeyi İptal Et</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2>Kaynakçam</h2>
+              <p class="muted"><span id="bibCount">0</span> kaynak · alfabetik sıralı</p>
+            </div>
+            <div class="head-actions">
+              <button class="btn btn-outline btn-sm" id="exportTxtBtn">.txt İndir</button>
+              <button class="btn btn-outline btn-sm" id="exportBibBtn">.bib İndir</button>
+              <button class="btn btn-ghost btn-sm" id="copyBibBtn">Tümünü Kopyala</button>
+            </div>
+          </div>
+          <label class="field search-field">
+            <span class="sr-only">Kaynaklarda ara</span>
+            <input type="search" id="bibSearch" placeholder="Yazar, başlık veya yıla göre ara…">
+          </label>
+          <ol class="bib-list" id="bibList"></ol>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ TASARIM ============ -->
+    <section class="view" id="view-design" data-view="design" hidden>
+      <div class="page-head page-head-row">
+        <div>
+          <p class="eyebrow">Araştırma Tasarımı &amp; Özet Yardımcısı</p>
+          <h1>Araştırmanızın omurgasını kurun</h1>
+          <p class="lead">Her kart, ilgili bölümü yazarken size yol gösterecek sorular içerir. Yazdıklarınız otomatik kaydedilir.</p>
+        </div>
+        <div class="head-actions">
+          <button class="btn btn-outline" id="copyDesignBtn">Tasarımı Kopyala</button>
+        </div>
+      </div>
+
+      <div class="design-grid" id="designGrid"></div>
+
+      <div class="abstract-grid">
+        <div class="card">
+          <div class="card-head">
+            <h2>Özet</h2>
+            <button class="btn btn-ghost btn-sm" data-copy-abstract="ozet">Kopyala</button>
+          </div>
+          <label class="field">
+            <span class="sr-only">Özet metni</span>
+            <textarea id="ozetText" rows="10" placeholder="Araştırmanın amacını, yöntemini, temel bulgularını ve sonucunu birkaç paragrafta özetleyin…"></textarea>
+          </label>
+          <div class="wc-indicator" id="ozetIndicator"><span id="ozetCount">0 kelime</span><span class="wc-status" id="ozetStatus">İdeal aralık: 150–300 kelime</span></div>
+          <div class="bar bar-sm"><div class="bar-fill" id="ozetBar"></div></div>
+          <div class="tag-field">
+            <span class="tag-label">Anahtar Kelimeler</span>
+            <div class="tags" id="keywordsTrTags"></div>
+            <form class="inline-form" data-tag-form="keywordsTr">
+              <input type="text" placeholder="Anahtar kelime yazıp Enter'a basın" aria-label="Anahtar kelime ekle" maxlength="60">
+              <button class="btn btn-outline btn-sm" type="submit">Ekle</button>
+            </form>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2>Abstract</h2>
+            <button class="btn btn-ghost btn-sm" data-copy-abstract="abstract">Kopyala</button>
+          </div>
+          <label class="field">
+            <span class="sr-only">Abstract text</span>
+            <textarea id="abstractText" rows="10" lang="en" placeholder="Summarize the aim, method, main findings and conclusion of your study…"></textarea>
+          </label>
+          <div class="wc-indicator" id="abstractIndicator"><span id="abstractCount">0 kelime</span><span class="wc-status" id="abstractStatus">İdeal aralık: 150–300 kelime</span></div>
+          <div class="bar bar-sm"><div class="bar-fill" id="abstractBar"></div></div>
+          <div class="tag-field">
+            <span class="tag-label">Keywords</span>
+            <div class="tags" id="keywordsEnTags"></div>
+            <form class="inline-form" data-tag-form="keywordsEn">
+              <input type="text" placeholder="Type a keyword and press Enter" aria-label="Add keyword" maxlength="60" lang="en">
+              <button class="btn btn-outline btn-sm" type="submit">Ekle</button>
+            </form>
+          </div>
+        </div>
+      </div>
+      <p class="fine-print">Özet, Abstract, anahtar kelimeler ve araştırma tasarımı; Word ve Markdown dışa aktarımlarına otomatik olarak eklenir.</p>
+    </section>
+
+    <!-- ============ KONTROL ============ -->
+    <section class="view" id="view-checklist" data-view="checklist" hidden>
+      <div class="page-head">
+        <p class="eyebrow">YÖK &amp; Enstitü Biçimsel Kontrol Listesi</p>
+        <h1>Teslim öncesi son kontroller</h1>
+        <p class="lead">Biçim kuralları enstitüden enstitüye değişebilir. Maddeleri kendi enstitünüzün tez yazım kılavuzuyla karşılaştırarak işaretleyin.</p>
+      </div>
+
+      <div class="card readiness-card">
+        <div class="readiness-ring" id="readinessRing" style="--p:0">
+          <span id="readinessPct">%0</span>
+        </div>
+        <div class="readiness-text">
+          <h2>Genel Hazırlık Durumu</h2>
+          <p class="muted" id="readinessNote">0 / 0 madde tamamlandı</p>
+          <p class="readiness-msg" id="readinessMsg"></p>
+        </div>
+      </div>
+
+      <div class="checklist-grid" id="checklistGrid"></div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2>Enstitüye Özel Kural Ekle</h2>
+            <p class="muted">Kılavuzunuzda yer alan ek kuralları ilgili kategoriye ekleyin.</p>
+          </div>
+        </div>
+        <form class="custom-rule-form" id="customRuleForm">
+          <label class="field">
+            <span>Kategori</span>
+            <select id="customRuleCat"></select>
+          </label>
+          <label class="field field-grow">
+            <span>Kural</span>
+            <input type="text" id="customRuleText" placeholder="Örn. Tez kapağında enstitü logosu 3 cm olmalı" maxlength="240">
+          </label>
+          <button class="btn btn-primary" type="submit">Kuralı Ekle</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- ============ POMODORO ============ -->
+    <section class="view" id="view-focus" data-view="focus" hidden>
+      <div class="page-head">
+        <p class="eyebrow">Pomodoro Yazma Zamanlayıcısı &amp; Yedekleme</p>
+        <h1>Odaklanın, yazın, yedekleyin</h1>
+        <p class="lead">Kısa ve düzenli çalışma oturumlarıyla yazma ritminizi koruyun; verilerinizi istediğiniz zaman yedekleyin.</p>
+      </div>
+
+      <div class="focus-grid">
+        <div class="card pomodoro-card">
+          <div class="mode-switch" role="radiogroup" aria-label="Pomodoro modu">
+            <button type="button" class="style-opt active" data-mode="25" role="radio" aria-checked="true">25 / 5</button>
+            <button type="button" class="style-opt" data-mode="50" role="radio" aria-checked="false">50 / 10</button>
+          </div>
+          <div class="timer-ring" id="timerRing" style="--p:0">
+            <div class="timer-inner">
+              <span class="timer-phase" id="timerPhase">Çalışma</span>
+              <span class="timer-time" id="timerDisplay" role="timer" aria-live="off">25:00</span>
+            </div>
+          </div>
+          <p class="sr-only" id="timerAnnounce" aria-live="polite"></p>
+          <div class="timer-controls">
+            <button class="btn btn-primary" id="timerStartBtn">Başlat</button>
+            <button class="btn btn-outline" id="timerPauseBtn" disabled>Duraklat</button>
+            <button class="btn btn-ghost" id="timerResetBtn">Sıfırla</button>
+            <button class="btn btn-ghost" id="timerSkipBtn">Atla</button>
+          </div>
+          <div class="session-stats">
+            <div><strong id="sessionsToday">0</strong><span>bugün tamamlanan oturum</span></div>
+            <div><strong id="sessionsTotal">0</strong><span>toplam oturum</span></div>
+            <div><strong id="focusMinutes">0</strong><span>toplam odaklanma (dk)</span></div>
+          </div>
+        </div>
+
+        <div class="card goal-card">
+          <div class="card-head">
+            <h2>Günlük Kelime Hedefi</h2>
+          </div>
+          <label class="field">
+            <span>Hedef (kelime / gün)</span>
+            <input type="number" id="dailyGoalInput" min="0" step="50" inputmode="numeric">
+          </label>
+          <div class="goal-numbers">
+            <strong id="todayWords">0</strong>
+            <span class="muted" id="todayGoalText">/ 500 kelime</span>
+          </div>
+          <div class="bar"><div class="bar-fill" id="todayBar"></div></div>
+          <p class="muted" id="todayNote"></p>
+          <p class="fine-print">Bugün yazılan kelime sayısı, bölümlerinizdeki toplam kelime sayısının gün içindeki değişimine göre hesaplanır. Silinen metinler bu sayıdan düşülür.</p>
+          <button class="btn btn-outline btn-sm" id="resetTodayBtn">Bugünün Sayacını Sıfırla</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2>Yedekleme</h2>
+            <p class="muted">Tüm verileriniz yalnızca bu tarayıcıda (localStorage) saklanır. Tarayıcı verilerini temizlemeden veya başka bir cihaza geçmeden önce yedek almanız önerilir.</p>
+          </div>
+        </div>
+        <div class="backup-actions">
+          <button class="btn btn-primary" id="exportJsonBtn">Yedeği İndir (JSON)</button>
+          <button class="btn btn-outline" id="importJsonBtn">Yedekten Geri Yükle (JSON)</button>
+          <input type="file" id="importJsonInput" accept=".json,application/json" hidden>
+          <button class="btn btn-ghost" id="sampleBtn2">Örnek Tez Yükle</button>
+          <button class="btn btn-ghost btn-danger-text" id="resetBtn2">Tüm Verileri Sıfırla</button>
+        </div>
+        <p class="fine-print" id="backupInfo"></p>
+      </div>
+    </section>
+
+    <footer class="site-footer">
+      <span>Tezname · Verileriniz cihazınızdan çıkmaz.</span>
+      <span id="footerSaved"></span>
+    </footer>
+  </main>
+
+  <div class="toast-stack" id="toastStack" aria-live="polite" aria-atomic="false"></div>
+
+  <div class="modal-backdrop" id="modalBackdrop" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle" aria-describedby="modalMessage">
+      <h2 id="modalTitle">Onay</h2>
+      <p id="modalMessage"></p>
+      <div class="modal-actions">
+        <button class="btn btn-ghost" id="modalCancel">Vazgeç</button>
+        <button class="btn btn-primary" id="modalConfirm">Onayla</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="./app.js"></script>
+</body>
+</html>
