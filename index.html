@@ -473,6 +473,8 @@
               <button type="button" data-cmd="insertOrderedList" title="Numaralı liste" aria-label="Numaralı liste">1. ≡</button>
               <span class="tb-sep"></span>
               <button type="button" data-cmd="removeFormat" title="Biçimlendirmeyi temizle" aria-label="Biçimlendirmeyi temizle">Tx</button>
+              <span class="tb-sep"></span>
+              <button type="button" class="tb-cite" id="insertCiteBtn" title="Kayıtlı kaynaklarından birini seçip metin içi atıf ekle" aria-haspopup="dialog" aria-controls="citeModal">❝ Kaynak Ekle (Atıf)</button>
             </div>
 
             <div class="editor" id="chapterEditor" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Bölüm metni" data-placeholder="Buraya yazmaya başla ya da yukarıdaki “Taslak Başlangıç Ekle” düğmesine bas…" spellcheck="true"></div>
@@ -499,6 +501,50 @@
         <p class="eyebrow">6 · Kaynakça Ekle</p>
         <h1>Okuduğun kaynakları düzenli şekilde yaz</h1>
         <p class="lead">Kaynağın bilgilerini kutulara yaz; kaynakçaya nasıl yazılacağını ve metnin içinde nasıl gösterileceğini senin yerine hazırlayalım. Çoğu üniversite APA 7 stilini ister; emin değilsen APA 7 ile devam et.</p>
+      </div>
+
+      <div class="card quick-import" id="quickImportCard">
+        <div class="card-head">
+          <div>
+            <h2>⚡ Hızlı Ekle: Kaynak Bilgilerini Otomatik Getir</h2>
+            <p class="muted">Kutuları tek tek doldurmana gerek yok. DOI numarasını, makale linkini, kitabın ISBN kodunu ya da Google Scholar’dan kopyaladığın kaynağı yapıştır; yazar, yıl, başlık gibi bilgileri senin yerine dolduralım.</p>
+          </div>
+        </div>
+        <div class="qi-tabs" role="tablist" aria-label="Hızlı ekleme yöntemi">
+          <button type="button" class="qi-tab active" role="tab" id="qiTabDoi" aria-selected="true" aria-controls="qiPanelDoi" data-qi-tab="doi">DOI veya ISBN Yapıştır</button>
+          <button type="button" class="qi-tab" role="tab" id="qiTabPaste" aria-selected="false" aria-controls="qiPanelPaste" data-qi-tab="paste">Google Scholar / BibTeX Yapıştır</button>
+        </div>
+
+        <div class="qi-panel" id="qiPanelDoi" role="tabpanel" aria-labelledby="qiTabDoi">
+          <form class="qi-form" id="doiForm" novalidate>
+            <label class="field qi-input">
+              <span class="sr-only">DOI veya ISBN</span>
+              <input type="text" id="doiInput" placeholder="DOI numarası, makale linki veya kitap ISBN kodu yapıştır" autocomplete="off" spellcheck="false">
+            </label>
+            <button type="submit" class="btn btn-primary" id="doiFetchBtn">Bilgileri Otomatik Getir</button>
+          </form>
+          <div class="chip-row qi-examples">
+            <span class="chip-label">Denemek için tıkla:</span>
+            <button type="button" class="chip" data-doi-example="10.1016/j.compedu.2020.103982">Örnek DOI: 10.1016/j.compedu.2020.103982</button>
+            <button type="button" class="chip" data-doi-example="9780140449136">Örnek ISBN: 9780140449136</button>
+          </div>
+          <p class="fine-print">DOI, makalelerin başındaki “10.” ile başlayan kimlik numarasıdır (örn. 10.xxxx/…). ISBN, kitabın arka kapağındaki 10 ya da 13 haneli numaradır. Bilgiler ücretsiz Crossref ve Open Library kaynaklarından alınır; yalnızca yapıştırdığın numara gönderilir, tez verilerin gönderilmez.</p>
+          <p class="qi-status" id="doiStatus" role="status" aria-live="polite" hidden></p>
+        </div>
+
+        <div class="qi-panel" id="qiPanelPaste" role="tabpanel" aria-labelledby="qiTabPaste" hidden>
+          <label class="field">
+            <span>Google Scholar / DergiPark kaynağı veya BibTeX</span>
+            <textarea id="pasteInput" rows="5" placeholder="Örn. Yılmaz, A., &amp; Demir, B. (2022). Uzaktan eğitimde öğrenci motivasyonu. Eğitim Bilimleri Dergisi, 14(2), 45-62.&#10;ya da @article{...} ile başlayan BibTeX kaydı" spellcheck="false"></textarea>
+            <small class="hint">Google Scholar’da kaynağın altındaki <strong>Alıntıla</strong> (tırnak işareti) simgesine tıkla; çıkan APA satırını ya da en alttaki <strong>BibTeX</strong> bağlantısındaki metni kopyalayıp buraya yapıştır.</small>
+          </label>
+          <div class="qi-actions">
+            <button type="button" class="btn btn-primary" id="pasteParseBtn">Ayrıştır ve Forma Doldur</button>
+            <button type="button" class="btn btn-outline btn-sm" data-paste-example="apa">Örnek APA satırı</button>
+            <button type="button" class="btn btn-outline btn-sm" data-paste-example="bibtex">Örnek BibTeX</button>
+          </div>
+          <p class="qi-status" id="pasteStatus" role="status" aria-live="polite" hidden></p>
+        </div>
       </div>
 
       <details class="card info-box" open>
@@ -672,11 +718,13 @@
               <p class="muted"><span id="bibCount">0</span> kaynak · alfabetik sıralı</p>
             </div>
             <div class="head-actions">
+              <button class="btn btn-primary btn-sm" id="copyBibWordBtn" title="APA 7 asılı girinti ve italiklerle Word’e yapıştırmaya hazır kopyalar">Word’e Hazır Kopyala (Asılı Girintili)</button>
               <button class="btn btn-outline btn-sm" id="exportTxtBtn">.txt İndir</button>
               <button class="btn btn-outline btn-sm" id="exportBibBtn">.bib İndir</button>
               <button class="btn btn-ghost btn-sm" id="copyBibBtn">Tümünü Kopyala</button>
             </div>
           </div>
+          <div class="bib-check" id="bibCheck" aria-live="polite"></div>
           <label class="field search-field">
             <span class="sr-only">Kaynaklarda ara</span>
             <input type="search" id="bibSearch" placeholder="Yazar, başlık veya yıla göre ara…">
@@ -935,6 +983,24 @@
       <div class="modal-actions">
         <button class="btn btn-ghost" id="modalCancel">Vazgeç</button>
         <button class="btn btn-primary" id="modalConfirm">Onayla</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="citeBackdrop" hidden>
+    <div class="modal cite-modal" id="citeModal" role="dialog" aria-modal="true" aria-labelledby="citeModalTitle">
+      <div class="cite-modal-head">
+        <h2 id="citeModalTitle">Kaynak Ekle (Atıf)</h2>
+        <button type="button" class="icon-action" id="citeModalClose" aria-label="Kapat" title="Kapat">✕</button>
+      </div>
+      <p class="muted" id="citeModalLead">Bir kaynağa tıkla; seçtiğin atıf stiline uygun metin içi atıf, imlecin olduğu yere eklensin.</p>
+      <label class="field" id="citeSearchWrap">
+        <span class="sr-only">Kaynaklarda ara</span>
+        <input type="search" id="citeSearch" placeholder="Yazar, başlık veya yıla göre ara…" autocomplete="off">
+      </label>
+      <div class="cite-list" id="citeList"></div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-ghost" id="citeModalCancel">Kapat</button>
       </div>
     </div>
   </div>

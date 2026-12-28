@@ -857,3 +857,65 @@ body.no-scroll { overflow: hidden; }
 .cx-panel, .topic-engine, .view { max-width: 100%; min-width: 0; }
 
 .table-scroll { position: relative; }
+
+/* ---------- Kaynakça kolaylıkları ---------- */
+.quick-import { margin-bottom: 22px; border-color: var(--line-strong); background: linear-gradient(180deg, var(--gold-soft) 0, var(--bg-elev) 120px); }
+.quick-import .card-head h2 { font-size: 1.15rem; }
+.qi-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 14px; padding: 4px; background: var(--bg-soft); border-radius: 12px; width: fit-content; max-width: 100%; }
+.qi-tab { border: 1px solid transparent; background: transparent; color: var(--ink-2); border-radius: 9px; padding: 8px 14px; font-size: .9rem; font-weight: 600; }
+.qi-tab.active { background: var(--bg-elev); color: var(--ink); border-color: var(--line); box-shadow: var(--shadow); }
+.qi-form { display: flex; gap: 10px; align-items: stretch; }
+.qi-input { flex: 1 1 auto; min-width: 0; }
+.qi-input input { width: 100%; }
+.qi-form .btn { white-space: nowrap; }
+.qi-examples { margin-top: 10px; }
+.qi-examples .chip { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .78rem; }
+.quick-import .fine-print { margin-top: 10px; }
+.qi-panel textarea { width: 100%; resize: vertical; min-height: 110px; font-family: var(--sans); }
+.qi-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.qi-status { margin-top: 12px; padding: 10px 12px; border-radius: var(--radius-sm); font-size: .9rem; line-height: 1.5; background: var(--bg-soft); color: var(--ink-2); }
+.qi-status.ok { background: var(--sage-soft); color: var(--sage); }
+.qi-status.err { background: var(--danger-soft); color: var(--danger); }
+.qi-status.loading { background: var(--gold-soft); color: var(--gold-ink); }
+[data-theme="dark"] .qi-status.ok { color: #8FD3AE; }
+[data-theme="dark"] .qi-status.err { color: #F0A79E; }
+
+.toolbar .tb-cite { font-weight: 600; color: var(--gold-ink); background: var(--gold-soft); border-color: transparent; padding: 0 10px; }
+.toolbar .tb-cite:hover { border-color: var(--gold); background: var(--gold-soft); }
+
+.cite-modal { width: min(560px, 100%); max-height: calc(100vh - 40px); display: flex; flex-direction: column; }
+.cite-modal-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.cite-modal .muted { margin-top: 6px; font-size: .9rem; }
+.cite-modal .field { margin-top: 14px; }
+.cite-list { margin-top: 12px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+.cite-item { display: flex; flex-direction: column; gap: 4px; text-align: left; width: 100%; border: 1px solid var(--line); background: var(--bg); border-radius: 10px; padding: 10px 12px; color: var(--ink); }
+.cite-item:hover, .cite-item:focus-visible { border-color: var(--gold); background: var(--gold-soft); }
+.cite-item-top { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+.cite-item-top strong { font-size: .95rem; }
+.cite-item-top code { font-size: .85rem; color: var(--gold-ink); white-space: nowrap; }
+.cite-item small { color: var(--muted); font-size: .82rem; line-height: 1.4; }
+.cite-empty { padding: 16px; border: 1px dashed var(--line-strong); border-radius: 10px; text-align: center; color: var(--ink-2); }
+.cite-empty .btn { margin-top: 10px; }
+
+.bib-check { margin: 4px 0 14px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg-soft); }
+.bib-check h3 { font-size: .95rem; margin: 0 0 8px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.bib-check ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.bib-check li { font-size: .88rem; line-height: 1.5; color: var(--ink-2); display: flex; gap: 8px; align-items: flex-start; }
+.bib-check .bc-ico { flex: 0 0 auto; font-weight: 700; }
+.bib-check li.ok .bc-ico { color: var(--sage); }
+.bib-check li.warn .bc-ico { color: var(--warn); }
+.bib-check li.info .bc-ico { color: var(--muted); }
+.bib-check .bc-sub { margin: 4px 0 0 0; padding-left: 18px; list-style: disc; }
+.bib-check .bc-sub li { display: list-item; font-size: .84rem; }
+.bib-item.bib-dup { border-color: var(--warn); box-shadow: inset 3px 0 0 var(--warn); }
+.bib-dup-badge { display: inline-block; margin-left: 6px; font-size: .72rem; font-weight: 700; padding: 2px 8px; border-radius: 99px; background: var(--gold-soft); color: var(--warn); }
+.bib-uncited-badge { display: inline-block; margin-left: 6px; font-size: .72rem; font-weight: 600; padding: 2px 8px; border-radius: 99px; background: var(--bg-soft); color: var(--muted); border: 1px solid var(--line); }
+
+@media (max-width: 600px) {
+  .qi-form { flex-direction: column; }
+  .qi-form .btn { width: 100%; }
+  .qi-tabs { width: 100%; }
+  .qi-tab { flex: 1 1 auto; font-size: .84rem; padding: 8px 10px; }
+  .qi-examples .chip { white-space: normal; text-align: left; }
+  .head-actions .btn { white-space: normal; }
+}

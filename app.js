@@ -573,6 +573,7 @@
     if (view === 'guide') { renderGuide(); renderEmails(); }
     if (view === 'dashboard') { renderNextAction(); }
     if (view === 'complex') { renderComplexTopicNote(); renderLitMatrix(); }
+    if (view === 'references') { renderBibliography(); }
     if (view === 'writing') { renderCoachTopic(); }
     var toolsBtn = $('#toolsNavBtn');
     if (toolsBtn) toolsBtn.classList.toggle('active', view === 'focus');
@@ -870,7 +871,7 @@
     if (state.sources.length) {
       L.push('## Kaynakça (' + STYLE_LABELS[state.citationStyle] + ')'); L.push('');
       exportOrderedSources().forEach(function (s, i) {
-        var txt = formatReference(s, state.citationStyle, state.citationStyle === 'ieee' ? ieeeIndexOf(s) : i + 1).text;
+        var txt = formatReference(s, state.citationStyle, state.citationStyle === 'ieee' ? ieeeIndexOf(s) : i + 1).text();
         L.push((state.citationStyle === 'ieee' ? '' : '- ') + txt);
       });
       L.push('');
@@ -915,7 +916,8 @@
     });
     if (state.sources.length) {
       section('KAYNAKÇA', exportOrderedSources().map(function (s, i) {
-        return '<p class="ref">' + formatReference(s, state.citationStyle, state.citationStyle === 'ieee' ? ieeeIndexOf(s) : i + 1).html + '</p>';
+        var n = state.citationStyle === 'ieee' ? ieeeIndexOf(s) : i + 1;
+        return '<p class="ref" style="margin-left:1.27cm;text-indent:-1.27cm;line-height:150%;text-align:left;">' + (state.citationStyle === 'ieee' ? '[' + n + '] ' : '') + formatReference(s, state.citationStyle, n).html() + '</p>';
       }).join(''));
     }
 
@@ -938,7 +940,7 @@
       'p.cover-title { font-size: 16pt; font-weight: bold; margin-top: 120pt; margin-bottom: 72pt; }' +
       'p.cover-line { font-size: 13pt; margin-top: 12pt; }' +
       'p.toc { text-indent: 0; text-align: left; }' +
-      'p.ref { text-indent: -1.25cm; margin-left: 1.25cm; text-align: left; margin-bottom: 6pt; }' +
+      'p.ref { text-indent: -1.27cm; margin-left: 1.27cm; text-align: left; margin-bottom: 6pt; mso-pagination: widow-orphan; }' +
       '</style></head><body>' + parts.join('\n') + '</body></html>';
 
     downloadFile(slugify(m.title) + '-taslak.doc', '\ufeff' + html, 'application/msword;charset=utf-8');
@@ -1306,10 +1308,12 @@
     });
     if (!state.sources.length) {
       list.innerHTML = '<li class="empty-note">Kaynakçanız henüz boş. Soldaki formu doldurup “Kaynakçaya Kaydet” düğmesine basın.</li>';
+      renderBibCheck();
       return;
     }
     if (!filtered.length) {
       list.innerHTML = '<li class="empty-note">Aramanızla eşleşen kaynak bulunamadı.</li>';
+      renderBibCheck();
       return;
     }
     list.innerHTML = filtered.map(function (s, i) {
@@ -1329,6 +1333,7 @@
         '</div>' +
       '</li>';
     }).join('');
+    renderBibCheck();
   }
 
   function bibliographyText() {
@@ -3686,6 +3691,740 @@
     renderCoachTopic();
   }
 
+
+  /* ================================================================
+     Kaynakça kolaylıkları: DOI/ISBN, akıllı yapıştırma, editörde atıf,
+     Word'e asılı girintili kopyalama ve kaynakça kontrolü
+     ================================================================ */
+
+  function setQiStatus(id, msg, kind) {
+    var el = $(id);
+    if (!el) return;
+    el.hidden = !msg;
+    el.textContent = msg || '';
+    el.className = 'qi-status' + (kind ? ' ' + kind : '');
+  }
+
+  function decodeEntities(s) {
+    var t = document.createElement('textarea');
+    t.innerHTML = String(s || '').replace(/<[^>]+>/g, '');
+    return t.value;
+  }
+
+  function cleanMetaText(s) {
+    return decodeEntities(String(s || '')).replace(/\s+/g, ' ').trim();
+  }
+
+  /* ---- DOI / ISBN algılama ---- */
+  function detectDoiOrIsbn(raw) {
+    var s = String(raw || '').trim();
+    if (!s) return null;
+    var m = s.match(/10\.\d{4,9}\/[^\s"'<>]+/);
+    if (m) {
+      var doi = m[0].replace(/[.,;:)\]}>]+$/, '');
+      try { doi = decodeURIComponent(doi); } catch (e) {}
+      doi = doi.replace(/[.,;:)\]}>]+$/, '');
+      return { kind: 'doi', value: doi };
+    }
+    var cleaned = s.replace(/^\s*isbn(-1[03])?\s*:?\s*/i, '').replace(/[\s\-–—]/g, '');
+    if (/^\d{9}[\dXx]$/.test(cleaned) || /^\d{13}$/.test(cleaned)) return { kind: 'isbn', value: cleaned.toUpperCase() };
+    return null;
+  }
+
+  function fetchJSON(url, timeoutMs) {
+    var ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, timeoutMs || 15000);
+    return fetch(url, ctrl ? { signal: ctrl.signal } : {}).then(function (res) {
+      clearTimeout(timer);
+      if (res.status === 404) { var e = new Error('notfound'); e.code = 'notfound'; throw e; }
+      if (!res.ok) { var e2 = new Error('http ' + res.status); e2.code = 'http'; throw e2; }
+      return res.json();
+    }, function (err) {
+      clearTimeout(timer);
+      var e3 = new Error('network'); e3.code = err && err.name === 'AbortError' ? 'timeout' : 'network';
+      throw e3;
+    });
+  }
+
+  function crossrefTypeToForm(t) {
+    t = String(t || '');
+    if (/^(book|monograph|edited-book|reference-book|book-set|book-chapter)$/.test(t)) return 'book';
+    if (/proceedings/.test(t)) return 'conference';
+    if (/dissertation/.test(t)) return 'thesis';
+    return 'article';
+  }
+
+  function crossrefToSource(msg) {
+    var type = crossrefTypeToForm(msg.type);
+    var authors = (msg.author || msg.editor || []).map(function (a) {
+      if (a.family) return a.given ? a.family + ', ' + a.given : a.family;
+      if (a.name) return 'kurum: ' + a.name;
+      return '';
+    }).filter(Boolean).join('; ');
+    var year = '';
+    var dates = [msg.issued, msg['published-print'], msg['published-online'], msg.published, msg.created];
+    for (var i = 0; i < dates.length && !year; i++) {
+      var dp = dates[i] && dates[i]['date-parts'] && dates[i]['date-parts'][0];
+      if (dp && dp[0]) year = String(dp[0]);
+    }
+    var title = cleanMetaText((msg.title || [])[0] || '');
+    if (msg.subtitle && msg.subtitle[0] && title && title.indexOf(cleanMetaText(msg.subtitle[0])) < 0) title += ': ' + cleanMetaText(msg.subtitle[0]);
+    var container = cleanMetaText((msg['container-title'] || [])[0] || '');
+    var s = { type: type, authors: authors, year: year, title: title, doi: msg.DOI || '' };
+    if (type === 'book') {
+      s.publisher = cleanMetaText(msg.publisher || '');
+      s.city = cleanMetaText(msg['publisher-location'] || '');
+    } else if (type === 'conference') {
+      s.conference = container || cleanMetaText((msg.event && msg.event.name) || '');
+      s.confPlace = cleanMetaText((msg.event && msg.event.location) || '');
+      s.confPages = msg.page || '';
+    } else if (type === 'thesis') {
+      s.thesisUni = cleanMetaText(msg.publisher || (msg.institution && msg.institution[0] && msg.institution[0].name) || '');
+      s.thesisType = /phd|doktora|doctoral/i.test(String(msg.degree || '')) ? 'Doktora Tezi' : 'Yüksek Lisans Tezi';
+      s.url = msg.URL || '';
+    } else {
+      s.journal = container;
+      s.volume = msg.volume || '';
+      s.issue = msg.issue || '';
+      s.pages = msg.page || '';
+    }
+    return s;
+  }
+
+  function openLibraryToSource(data) {
+    var authors = (data.authors || []).map(function (a) { return cleanMetaText(a.name || ''); }).filter(Boolean).join('; ');
+    var ym = String(data.publish_date || '').match(/\b(1[5-9]\d{2}|20\d{2})\b/);
+    var title = cleanMetaText(data.title || '');
+    if (data.subtitle) title += ': ' + cleanMetaText(data.subtitle);
+    return {
+      type: 'book', authors: authors, year: ym ? ym[1] : '', title: title,
+      publisher: (data.publishers || []).map(function (p) { return cleanMetaText(p.name || ''); }).filter(Boolean).join(', '),
+      city: (data.publish_places || []).map(function (p) { return cleanMetaText(p.name || ''); }).filter(Boolean).join(', ')
+    };
+  }
+
+  function applyImportedSource(s) {
+    fillSourceForm({ type: s.type || 'article' });
+    $('#srcType').value = s.type || 'article';
+    Object.keys(SOURCE_FIELDS).forEach(function (k) {
+      var el = $('#' + SOURCE_FIELDS[k]);
+      if (el && s[k] != null && String(s[k]).trim()) el.value = String(s[k]).trim();
+    });
+    updateSourceTypeFields();
+    updateCitationPreview();
+  }
+
+  function networkErrorMessage(err) {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      return 'İnternet bağlantısı yok gibi görünüyor. Bağlantını kontrol edip tekrar dene ya da bilgileri aşağıdaki forma elle yazabilirsin.';
+    }
+    if (err && err.code === 'timeout') return 'Bilgiler zamanında gelmedi. Biraz sonra tekrar dene ya da bilgileri aşağıdaki forma elle yazabilirsin.';
+    return 'Bilgilere şu an ulaşılamadı (internet bağlantısı ya da kaynak servisi yanıt vermiyor olabilir). Biraz sonra tekrar dene ya da bilgileri aşağıdaki forma elle yazabilirsin.';
+  }
+
+  function runDoiIsbnLookup(value) {
+    var input = $('#doiInput');
+    if (value != null) input.value = value;
+    var det = detectDoiOrIsbn(input.value);
+    if (!det) {
+      setQiStatus('#doiStatus', input.value.trim() ? 'Bu bir DOI ya da ISBN gibi görünmüyor. DOI “10.” ile başlar (örn. 10.1016/j.compedu.2020.103982), ISBN ise 10 veya 13 haneli bir sayıdır (örn. 9780140449136). Kontrol edip tekrar dene.' : 'Önce bir DOI numarası, makale linki ya da ISBN kodu yapıştır.', 'err');
+      input.focus();
+      return Promise.resolve(false);
+    }
+    var btn = $('#doiFetchBtn');
+    btn.disabled = true;
+    setQiStatus('#doiStatus', det.kind === 'doi' ? 'DOI aranıyor: ' + det.value + ' …' : 'ISBN aranıyor: ' + det.value + ' …', 'loading');
+    var p;
+    if (det.kind === 'doi') {
+      p = fetchJSON('https://api.crossref.org/works/' + encodeURIComponent(det.value)).then(function (data) {
+        if (!data || !data.message) { var e = new Error('notfound'); e.code = 'notfound'; throw e; }
+        var s = crossrefToSource(data.message);
+        applyImportedSource(s);
+        var label = { article: 'Makale', book: 'Kitap', conference: 'Bildiri', thesis: 'Tez' }[s.type] || 'Kaynak';
+        var msg = label + ' bilgileri Crossref’ten otomatik dolduruldu! Kontrol edip “Kaynakçaya Kaydet” düğmesine basabilirsin.';
+        setQiStatus('#doiStatus', '✓ ' + msg, 'ok');
+        toast(msg, 'success');
+        return true;
+      }, function (err) {
+        if (err && err.code === 'notfound') setQiStatus('#doiStatus', 'Bu DOI için kayıt bulunamadı: ' + det.value + '. Numarayı kontrol et ya da bilgileri aşağıdaki forma elle yaz.', 'err');
+        else setQiStatus('#doiStatus', networkErrorMessage(err), 'err');
+        return false;
+      });
+    } else {
+      p = fetchJSON('https://openlibrary.org/api/books?bibkeys=ISBN:' + encodeURIComponent(det.value) + '&format=json&jscmd=data').then(function (data) {
+        var rec = data && data['ISBN:' + det.value];
+        if (!rec) { var e = new Error('notfound'); e.code = 'notfound'; throw e; }
+        var s = openLibraryToSource(rec);
+        applyImportedSource(s);
+        var msg = 'Kitap bilgileri Open Library’den otomatik dolduruldu! Kontrol edip “Kaynakçaya Kaydet” düğmesine basabilirsin.';
+        setQiStatus('#doiStatus', '✓ ' + msg, 'ok');
+        toast(msg, 'success');
+        return true;
+      }, function (err) {
+        if (err && err.code === 'notfound') setQiStatus('#doiStatus', 'Bu ISBN için kayıt bulunamadı: ' + det.value + '. Numarayı kontrol et ya da kitabın bilgilerini aşağıdaki forma elle yaz.', 'err');
+        else setQiStatus('#doiStatus', networkErrorMessage(err), 'err');
+        return false;
+      });
+    }
+    return p.then(function (ok) {
+      btn.disabled = false;
+      if (ok) { var f = $('#sourceForm'); if (f) f.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+      return ok;
+    }, function () { btn.disabled = false; setQiStatus('#doiStatus', networkErrorMessage(null), 'err'); return false; });
+  }
+
+  /* ---- BibTeX / APA akıllı yapıştırma ---- */
+  function stripLatex(s) {
+    s = String(s || '');
+    var accents = { '"': { a: 'ä', o: 'ö', u: 'ü', A: 'Ä', O: 'Ö', U: 'Ü' }, "'": { a: 'á', e: 'é', i: 'í', o: 'ó', u: 'ú', c: 'ć', s: 'ś' }, '`': { a: 'à', e: 'è', o: 'ò' }, '^': { a: 'â', e: 'ê', i: 'î', o: 'ô', u: 'û' }, '~': { a: 'ã', n: 'ñ', o: 'õ' }, 'c': { c: 'ç', C: 'Ç', s: 'ş', S: 'Ş' }, 'v': { s: 'š', c: 'č', z: 'ž', S: 'Š', C: 'Č' }, 'u': { g: 'ğ', G: 'Ğ' } };
+    s = s.replace(/\\(["'`^~cvu])\s*\{?([A-Za-z])\}?/g, function (m, acc, ch) { return (accents[acc] && accents[acc][ch]) || ch; });
+    s = s.replace(/\\i\b\s*/g, 'ı').replace(/\\ss\b/g, 'ß');
+    s = s.replace(/\\url\s*\{([^}]*)\}/g, '$1').replace(/\\href\s*\{([^}]*)\}\s*\{[^}]*\}/g, '$1');
+    s = s.replace(/\\&/g, '&').replace(/\\%/g, '%').replace(/\\_/g, '_');
+    s = s.replace(/\\[a-zA-Z]+\s*/g, '');
+    s = s.replace(/[{}]/g, '');
+    s = s.replace(/---?/g, '-').replace(/~/g, ' ');
+    return decodeEntities(s).replace(/\s+/g, ' ').trim();
+  }
+
+  function parseBibTeXEntry(text) {
+    var start = text.search(/@\s*[A-Za-z]+\s*[{(]/);
+    if (start < 0) return null;
+    var head = text.slice(start).match(/^@\s*([A-Za-z]+)\s*([{(])\s*([^,]*),/);
+    if (!head) return null;
+    var entryType = head[1].toLowerCase();
+    var body = text.slice(start + head[0].length);
+    var fields = {};
+    var i = 0;
+    while (i < body.length) {
+      while (i < body.length && /[\s,]/.test(body[i])) i++;
+      if (i >= body.length || body[i] === '}' || body[i] === ')') break;
+      var km = body.slice(i).match(/^([A-Za-z][\w-]*)\s*=\s*/);
+      if (!km) { i++; continue; }
+      var key = km[1].toLowerCase();
+      i += km[0].length;
+      var val = '';
+      if (body[i] === '{') {
+        var depth = 0, j = i;
+        for (; j < body.length; j++) {
+          if (body[j] === '{') depth++;
+          else if (body[j] === '}') { depth--; if (depth === 0) break; }
+        }
+        val = body.slice(i + 1, j);
+        i = j + 1;
+      } else if (body[i] === '"') {
+        var depth2 = 0, k = i + 1;
+        for (; k < body.length; k++) {
+          if (body[k] === '{') depth2++;
+          else if (body[k] === '}') depth2--;
+          else if (body[k] === '"' && depth2 === 0) break;
+        }
+        val = body.slice(i + 1, k);
+        i = k + 1;
+      } else {
+        var m2 = body.slice(i).match(/^([^,}\s]+)/);
+        val = m2 ? m2[1] : '';
+        i += val.length;
+      }
+      fields[key] = val;
+    }
+    return { entryType: entryType, fields: fields };
+  }
+
+  function bibAuthorsToForm(a) {
+    return String(a || '').split(/\s+and\s+/i).map(function (x) {
+      var org = /^\s*\{.*\}\s*$/.test(x);
+      var v = stripLatex(x);
+      if (!v) return '';
+      if (org || (v.indexOf(',') < 0 && v.split(/\s+/).length > 3)) return 'kurum: ' + v;
+      return v;
+    }).filter(Boolean).join('; ');
+  }
+
+  function bibTeXToSource(entry) {
+    var f = entry.fields, t = entry.entryType;
+    var g = function (k) { return f[k] ? stripLatex(f[k]) : ''; };
+    var type = 'article';
+    if (/^(book|inbook|incollection|booklet)$/.test(t)) type = 'book';
+    else if (/^(mastersthesis|phdthesis|thesis)$/.test(t)) type = 'thesis';
+    else if (/^(inproceedings|conference|proceedings)$/.test(t)) type = 'conference';
+    else if (/^(misc|online|electronic|webpage|unpublished|techreport|report)$/.test(t) && !g('journal')) type = (g('url') || g('howpublished')) ? 'web' : 'article';
+    var yearM = (g('year') || g('date')).match(/\d{4}/);
+    var s = { type: type, authors: bibAuthorsToForm(f.author || f.editor || ''), year: yearM ? yearM[0] : '', title: g('title') };
+    var doi = g('doi').replace(/^https?:\/\/(dx\.)?doi\.org\//i, '');
+    if (!doi && /^https?:\/\/(dx\.)?doi\.org\//i.test(g('url'))) doi = g('url').replace(/^https?:\/\/(dx\.)?doi\.org\//i, '');
+    if (type === 'book') {
+      s.publisher = g('publisher'); s.city = g('address'); s.edition = g('edition');
+    } else if (type === 'thesis') {
+      s.thesisUni = g('school') || g('institution') || g('publisher');
+      s.thesisType = t === 'phdthesis' || /doktora|phd|doctor/i.test(g('type')) ? 'Doktora Tezi' : 'Yüksek Lisans Tezi';
+      s.url = g('url');
+      var no = (g('note') + ' ' + g('number')).match(/\b\d{5,}\b/);
+      if (no) s.thesisNo = no[0];
+    } else if (type === 'conference') {
+      s.conference = g('booktitle') || g('series') || g('organization'); s.confPlace = g('address'); s.confPages = g('pages');
+    } else if (type === 'web') {
+      s.url = g('url'); s.site = g('howpublished') || g('organization') || g('publisher') || g('note'); s.access = g('urldate'); s.doi = doi;
+    } else {
+      s.journal = g('journal') || g('journaltitle') || g('booktitle'); s.volume = g('volume'); s.issue = g('number') || g('issue'); s.pages = g('pages'); s.doi = doi;
+    }
+    return s;
+  }
+
+  function isInitials(p) {
+    // Satır sonundaki nokta önceden silinmiş olabileceği için "B" de baş harf sayılır
+    return /^([A-ZÇĞİÖŞÜ]\.?\s*-?\s*)+$/.test(p) && p.replace(/[^A-ZÇĞİÖŞÜ]/g, '').length <= 4;
+  }
+
+  function splitApaAuthors(a) {
+    a = String(a || '').replace(/\s+/g, ' ').trim().replace(/[,.]$/, '').replace(/,?\s*…\s*$/, '');
+    if (!a) return '';
+    var chunks = a.split(/,?\s*&\s*|\s+and\s+|\s+ve\s+|;\s*/).map(function (x) { return x.trim(); }).filter(Boolean);
+    var out = [];
+    chunks.forEach(function (chunk) {
+      var parts = chunk.split(/,\s*/).map(function (x) { return x.trim(); }).filter(Boolean);
+      var cur = '';
+      parts.forEach(function (p) {
+        if (!cur) { cur = p; return; }
+        if (isInitials(p) || /^(Jr\.?|Sr\.?|II|III)$/i.test(p)) { cur += ', ' + p; out.push(cur); cur = ''; }
+        else { out.push(cur); cur = p; }
+      });
+      if (cur) out.push(cur);
+    });
+    return out.map(function (x) {
+      x = x.trim();
+      if (x.indexOf(',') < 0 && /^[A-ZÇĞİÖŞÜ]\./.test(x)) {
+        var m = x.match(/^((?:[A-ZÇĞİÖŞÜ]\.\s*-?\s*)+)(.+)$/);
+        if (m) x = m[2].trim() + ', ' + m[1].trim();
+      }
+      if (x.indexOf(',') < 0 && x.split(/\s+/).length > 3) return 'kurum: ' + x;
+      return x;
+    }).join('; ');
+  }
+
+  function plainCitationToSource(text) {
+    var t = String(text || '').replace(/\s+/g, ' ').trim();
+    t = t.replace(/^\s*(\[\d+\]|\d+\.)\s*/, '');
+    var doiM = t.match(/10\.\d{4,9}\/[^\s"'<>]+/);
+    var doi = doiM ? doiM[0].replace(/[.,;)\]]+$/, '') : '';
+    var urlM = t.match(/https?:\/\/[^\s]+/);
+    var url = urlM ? urlM[0].replace(/[.,;)\]]+$/, '') : '';
+
+    // IEEE biçimi: A. Yılmaz and B. Demir, "Title," Journal, vol. 4, no. 2, pp. 1-9, 2020.
+    var ieee = t.match(/^(.+?),\s*[“"'](.+?)[,.]?[”"'],?\s*(.*)$/);
+    if (ieee && /\b(19|20)\d{2}\b/.test(ieee[3]) && !/\((19|20)\d{2}[a-z]?\)/.test(t)) {
+      var rest = ieee[3];
+      var yI = rest.match(/\b(19|20)\d{2}\b/);
+      var vol = rest.match(/\bvol\.\s*([\w-]+)/i), no = rest.match(/\bno\.\s*([\w-]+)/i), pp = rest.match(/\bpp?\.\s*([\d\w]+\s*[-–]\s*[\d\w]+|\d+)/i);
+      var journal = rest.split(/,\s*(?:vol\.|no\.|pp?\.|(?:19|20)\d{2})/i)[0].replace(/,\s*$/, '').trim();
+      var ai = ieee[1].split(/,\s*and\s+|\s+and\s+|,\s*/).map(function (x) { return x.trim(); }).filter(Boolean);
+      var sI = { type: 'article', authors: splitApaAuthors(ai.join('; ')), year: yI ? yI[0] : '', title: ieee[2].replace(/[,.]$/, ''), journal: journal, volume: vol ? vol[1] : '', issue: no ? no[1] : '', pages: pp ? pp[1] : '', doi: doi };
+      if (/proc\.|conference|symposium|kongre/i.test(rest)) { sI.type = 'conference'; sI.conference = journal; sI.confPages = sI.pages; }
+      return sI;
+    }
+
+    var ym = t.match(/\((n\.d\.|t\.y\.|(?:1[5-9]|20)\d{2}[a-z]?)(?:,\s*[^)]*)?\)/);
+    if (!ym) return null;
+    var authors = splitApaAuthors(t.slice(0, ym.index));
+    var year = /n\.d\.|t\.y\./.test(ym[1]) ? '' : ym[1].replace(/[a-z]$/, '');
+    var after = t.slice(ym.index + ym[0].length).replace(/^\s*\.\s*/, '').trim();
+    var titleEnd = -1;
+    var re = /([.?!])\s+(?=[A-ZÇĞİÖŞÜ0-9“"])/g, mm;
+    while ((mm = re.exec(after))) {
+      var before = after.slice(0, mm.index);
+      if (/(^|\s)[A-ZÇĞİÖŞÜ]$/.test(before)) continue;
+      titleEnd = mm.index + 1; break;
+    }
+    var title = (titleEnd > 0 ? after.slice(0, titleEnd) : after).replace(/\s*[.]$/, '').trim();
+    var tail = titleEnd > 0 ? after.slice(titleEnd).trim() : '';
+    title = title.replace(/^[“"]|[”"]$/g, '');
+    var s = { authors: authors, year: year, title: title };
+    var tailNoUrl = tail.replace(/https?:\/\/\S+/g, '').replace(/doi:\s*\S+/i, '').replace(/Retrieved from\s*/i, '').trim();
+
+    if (/\btez|thesis|dissertation/i.test(tailNoUrl)) {
+      s.type = 'thesis';
+      s.thesisType = /doktora|doctoral|ph\.?\s?d/i.test(tailNoUrl) ? 'Doktora Tezi' : (/uzmanlık/i.test(tailNoUrl) ? 'Tıpta Uzmanlık Tezi' : 'Yüksek Lisans Tezi');
+      var uni = tailNoUrl.replace(/\[[^\]]*\]|\([^)]*\)/g, '').replace(/^[\s.,]+/, '').split(/\.\s/)[0].replace(/\.$/, '').trim();
+      s.thesisUni = uni;
+      s.url = url;
+      var tn = tailNoUrl.match(/\b\d{5,}\b/); if (tn) s.thesisNo = tn[0];
+      return s;
+    }
+    var volM = tailNoUrl.match(/,\s*(\d+)\s*(?:\(([^)]+)\))?\s*(?:,\s*(?:pp?\.\s*)?([\d\w]+\s*[-–]\s*[\d\w]+|[A-Za-z]?\d+))?/);
+    if (volM || doi || /\bdergisi|journal|review\b/i.test(tailNoUrl)) {
+      s.type = 'article';
+      s.journal = (volM ? tailNoUrl.slice(0, volM.index) : tailNoUrl.split(/\.\s|\.$/)[0]).replace(/[.,]\s*$/, '').trim();
+      if (volM) { s.volume = volM[1]; s.issue = volM[2] || ''; s.pages = volM[3] || ''; }
+      else { var pg = tailNoUrl.match(/,\s*(\d+\s*[-–]\s*\d+)/); if (pg) s.pages = pg[1]; }
+      s.doi = doi || (url && /doi\.org/.test(url) ? url.replace(/^https?:\/\/(dx\.)?doi\.org\//i, '') : '');
+      if (!s.journal && url && !doi) { s.type = 'web'; s.url = url; }
+      return s;
+    }
+    if (/kongre|sempozyum|conference|symposium|proceedings|bildiri/i.test(tailNoUrl)) {
+      s.type = 'conference';
+      s.conference = tailNoUrl.replace(/^.*?içinde\s*/i, '').split(/,|\.\s/)[0].replace(/\s*\(.*$/, '').trim();
+      var cp = tailNoUrl.match(/(?:ss\.|pp\.)\s*(\d+\s*[-–]\s*\d+)/); if (cp) s.confPages = cp[1];
+      return s;
+    }
+    if (url && !/yayın|press|publishing|akademi|kitabevi|yayınevi|books/i.test(tailNoUrl)) {
+      s.type = 'web'; s.site = tailNoUrl.replace(/\.$/, '').split(/\.\s/)[0].trim(); s.url = url;
+      return s;
+    }
+    s.type = 'book';
+    var ed = title.match(/\((\d+)\.\s*(?:baskı|bs\.|ed\.)\)/i) || tailNoUrl.match(/\((\d+)(?:st|nd|rd|th)?\.?\s*(?:baskı|bs\.|ed\.)\)/i);
+    if (ed) { s.edition = ed[1]; s.title = s.title.replace(/\s*\(\d+\.\s*(?:baskı|bs\.|ed\.)\)/i, ''); }
+    var pub = tailNoUrl.replace(/\.$/, '').trim();
+    var colon = pub.match(/^([^:]{2,40}):\s*(.+)$/);
+    if (colon) { s.city = colon[1].trim(); pub = colon[2].trim(); }
+    s.publisher = pub.replace(/\.$/, '').trim();
+    return s;
+  }
+
+  function runSmartPaste(example) {
+    var ta = $('#pasteInput');
+    if (example) ta.value = example;
+    var text = ta.value.trim();
+    if (!text) { setQiStatus('#pasteStatus', 'Önce Google Scholar’dan kopyaladığın kaynağı ya da BibTeX kaydını buraya yapıştır.', 'err'); ta.focus(); return false; }
+    var s = null, from = '';
+    try {
+      if (/@\s*[A-Za-z]+\s*[{(]/.test(text)) {
+        var entry = parseBibTeXEntry(text);
+        if (entry) { s = bibTeXToSource(entry); from = 'BibTeX'; }
+      }
+      if (!s) { s = plainCitationToSource(text); from = 'kaynak satırı'; }
+    } catch (e) { s = null; }
+    if (!s || !(s.title || s.authors)) {
+      setQiStatus('#pasteStatus', 'Bu metni anlayamadım. Google Scholar’daki “Alıntıla” bölümünden APA satırını ya da BibTeX metnini olduğu gibi kopyalayıp yapıştırdığından emin ol. İstersen bilgileri aşağıdaki forma elle de yazabilirsin.', 'err');
+      return false;
+    }
+    applyImportedSource(s);
+    var missing = [];
+    if (!s.authors) missing.push('yazar');
+    if (!s.year) missing.push('yıl');
+    if (!s.title) missing.push('başlık');
+    var label = TYPE_LABELS[s.type] || 'Kaynak';
+    var msg = label + ' bilgileri ' + from + ' içinden ayrıştırılıp forma dolduruldu. Kontrol edip “Kaynakçaya Kaydet” düğmesine basabilirsin.' + (missing.length ? ' Eksik görünen bilgi: ' + missing.join(', ') + '.' : '');
+    setQiStatus('#pasteStatus', '✓ ' + msg, 'ok');
+    toast(msg, 'success');
+    var f = $('#sourceForm'); if (f) f.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    return true;
+  }
+
+  var PASTE_EXAMPLES = {
+    apa: 'Yılmaz, A., & Demir, B. (2022). Uzaktan eğitimde öğrenci motivasyonu. Eğitim Bilimleri Dergisi, 14(2), 45-62. https://doi.org/10.xxxx/yyyy',
+    bibtex: '@article{kaya2021motivasyon,\n  author = {Kaya, Mehmet and Arslan, Zeynep},\n  title = {Çevrim içi öğrenmede motivasyon ve öz-düzenleme},\n  journal = {Yükseköğretim Dergisi},\n  year = {2021},\n  volume = {11},\n  number = {2},\n  pages = {321--336},\n  doi = {10.1234/yd.2021.5678}\n}'
+  };
+
+  function showQiTab(tab) {
+    $$('.qi-tab').forEach(function (b) {
+      var on = b.getAttribute('data-qi-tab') === tab;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    $('#qiPanelDoi').hidden = tab !== 'doi';
+    $('#qiPanelPaste').hidden = tab !== 'paste';
+  }
+
+  /* ---- Editörde tek tıkla metin içi atıf ---- */
+  var savedEditorRange = null;
+  function rememberEditorSelection() {
+    var ed = $('#chapterEditor');
+    var sel = window.getSelection && window.getSelection();
+    if (!ed || !sel || !sel.rangeCount) return;
+    var r = sel.getRangeAt(0);
+    if (ed.contains(r.commonAncestorContainer)) savedEditorRange = r.cloneRange();
+  }
+
+  function citationForSource(s) {
+    return formatInText(s, state.citationStyle, ieeeIndexOf(s));
+  }
+
+  function renderCiteList() {
+    var list = $('#citeList');
+    var q = ($('#citeSearch').value || '').toLocaleLowerCase('tr-TR').trim();
+    if (!state.sources.length) {
+      $('#citeSearchWrap').hidden = true;
+      list.innerHTML = '<div class="cite-empty"><p>Henüz kayıtlı kaynağın yok. Önce “6. Kaynakça Ekle” bölümünde kaynaklarını ekle; sonra buradan tek tıkla metne atıf koyabilirsin.</p><button type="button" class="btn btn-primary btn-sm" id="citeGoRefs">6. Kaynakça Ekle’ye Git</button></div>';
+      return;
+    }
+    $('#citeSearchWrap').hidden = false;
+    var sorted = state.citationStyle === 'ieee' ? state.sources.slice() : sortedSources();
+    var filtered = sorted.filter(function (s) {
+      if (!q) return true;
+      return [s.authors, s.title, s.year].join(' ').toLocaleLowerCase('tr-TR').indexOf(q) >= 0;
+    });
+    if (!filtered.length) { list.innerHTML = '<div class="cite-empty"><p>Aramanla eşleşen kaynak bulunamadı.</p></div>'; return; }
+    list.innerHTML = filtered.map(function (s) {
+      var a = parseAuthors(s.authors);
+      var who = a.length ? a.map(function (x) { return x.last; }).join(', ') : 'Yazar yok';
+      return '<button type="button" class="cite-item" data-cite-id="' + esc(s.id) + '">' +
+        '<span class="cite-item-top"><strong>' + esc(who) + (s.year ? ' (' + esc(s.year) + ')' : '') + '</strong><code>' + esc(citationForSource(s)) + '</code></span>' +
+        '<small>' + esc(s.title || 'Başlıksız') + ' · ' + esc(TYPE_LABELS[s.type] || '') + '</small>' +
+      '</button>';
+    }).join('');
+  }
+
+  function openCiteModal() {
+    if (!getActiveChapter()) { toast('Önce bir bölüm seç ya da ekle.', 'error'); return; }
+    rememberEditorSelection();
+    $('#citeSearch').value = '';
+    $('#citeModalLead').textContent = 'Bir kaynağa tıkla; ' + STYLE_LABELS[state.citationStyle] + ' stiline uygun metin içi atıf, imlecin olduğu yere eklensin.';
+    renderCiteList();
+    $('#citeBackdrop').hidden = false;
+    setTimeout(function () { var t = state.sources.length ? $('#citeSearch') : $('#citeGoRefs'); if (t) t.focus(); }, 30);
+  }
+
+  function closeCiteModal(refocus) {
+    $('#citeBackdrop').hidden = true;
+    if (refocus) { try { $('#chapterEditor').focus(); } catch (e) {} }
+  }
+
+  function insertCitationAtCursor(text) {
+    var ed = $('#chapterEditor');
+    // Editorye odaklanmak imleci başa taşıyıp kayıtlı konumu ezebilir; bu yüzden konumu önce sakla
+    var keep = savedEditorRange;
+    ed.focus();
+    var sel = window.getSelection();
+    var range = null;
+    if (keep && ed.contains(keep.commonAncestorContainer)) range = keep;
+    else if (sel.rangeCount && ed.contains(sel.getRangeAt(0).commonAncestorContainer)) range = sel.getRangeAt(0);
+    if (!range) {
+      range = document.createRange();
+      range.selectNodeContents(ed);
+      range.collapse(false);
+    }
+    range.deleteContents();
+    var prefix = '';
+    try {
+      var pre = range.cloneRange();
+      pre.selectNodeContents(ed);
+      pre.setEnd(range.startContainer, range.startOffset);
+      var before = pre.toString();
+      if (before && !/\s$/.test(before)) prefix = ' ';
+    } catch (e) {}
+    var node = document.createTextNode(prefix + text);
+    range.insertNode(node);
+    var after = document.createRange();
+    after.setStartAfter(node);
+    after.collapse(true);
+    sel.removeAllRanges();
+    sel.addRange(after);
+    savedEditorRange = after.cloneRange();
+    syncEditorToState();
+    updateEditorStats();
+    renderChapterList();
+    renderKPIs();
+    saveState();
+  }
+
+  /* ---- Word'e hazır asılı girintili kopyalama ---- */
+  function bibliographyEntriesHtml() {
+    var sorted = state.citationStyle === 'ieee' ? state.sources.slice() : sortedSources();
+    return sorted.map(function (s, i) {
+      var n = state.citationStyle === 'ieee' ? ieeeIndexOf(s) : i + 1;
+      var ref = formatReference(s, state.citationStyle, n).html();
+      var prefix = state.citationStyle === 'ieee' ? '[' + n + '] ' : '';
+      return '<p class="MsoNormal" style="margin:0 0 6pt 1.27cm;margin-left:1.27cm;text-indent:-1.27cm;line-height:1.5;font-family:\'Times New Roman\',serif;font-size:12pt;text-align:left;">' + prefix + ref + '</p>';
+    });
+  }
+
+  function copyBibliographyForWord() {
+    if (!state.sources.length) { toast('Kaynak listen henüz boş. Önce kaynak ekle.', 'error'); return; }
+    var entries = bibliographyEntriesHtml();
+    var html = '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"></head><body><!--StartFragment-->' + entries.join('') + '<!--EndFragment--></body></html>';
+    var plain = bibliographyText();
+    function done() { toast('Kaynakça Word’e hazır şekilde kopyalandı. Word’de Ctrl+V ile yapıştır; asılı girinti ve italikler korunur.', 'success'); }
+    function fallbackHtml() {
+      return new Promise(function (resolve, reject) {
+        var div = document.createElement('div');
+        div.setAttribute('contenteditable', 'true');
+        div.style.position = 'fixed'; div.style.left = '-9999px'; div.style.top = '0';
+        div.innerHTML = entries.join('');
+        document.body.appendChild(div);
+        var sel = window.getSelection();
+        var prev = sel.rangeCount ? sel.getRangeAt(0).cloneRange() : null;
+        var r = document.createRange(); r.selectNodeContents(div);
+        sel.removeAllRanges(); sel.addRange(r);
+        var ok = false;
+        try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+        sel.removeAllRanges(); if (prev) sel.addRange(prev);
+        div.remove();
+        ok ? resolve() : reject(new Error('copy failed'));
+      });
+    }
+    var p;
+    if (navigator.clipboard && window.ClipboardItem && navigator.clipboard.write && window.isSecureContext) {
+      try {
+        p = navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob([html], { type: 'text/html' }), 'text/plain': new Blob([plain], { type: 'text/plain' }) })]).catch(fallbackHtml);
+      } catch (e) { p = fallbackHtml(); }
+    } else {
+      p = fallbackHtml();
+    }
+    p.then(done, function () {
+      copyText(plain).then(function () { toast('Kaynakça düz metin olarak kopyalandı (bu tarayıcı biçimli kopyalamayı desteklemiyor).', 'success'); })
+        .catch(function () { toast('Kopyalama başarısız oldu. Kaynakları elle seçip kopyalayabilirsin.', 'error'); });
+    });
+  }
+
+  /* ---- Kaynakça kontrolü: tekrar ve metinde geçmeyen kaynaklar ---- */
+  function normDoi(d) {
+    return String(d || '').trim().toLowerCase().replace(/^https?:\/\/(dx\.)?doi\.org\//i, '').replace(/^doi:\s*/, '').replace(/[./]+$/, '');
+  }
+  function normTitle(t) {
+    return String(t || '').toLocaleLowerCase('tr-TR').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  }
+  function bigramSim(a, b) {
+    if (a === b) return 1;
+    if (a.length < 2 || b.length < 2) return 0;
+    var grams = {}, total = 0, i;
+    for (i = 0; i < a.length - 1; i++) { var g = a.slice(i, i + 2); grams[g] = (grams[g] || 0) + 1; total++; }
+    var hit = 0, total2 = 0;
+    for (i = 0; i < b.length - 1; i++) { var h = b.slice(i, i + 2); total2++; if (grams[h]) { grams[h]--; hit++; } }
+    return 2 * hit / (total + total2);
+  }
+
+  function findDuplicateGroups() {
+    var src = state.sources, parent = src.map(function (_, i) { return i; });
+    function find(i) { while (parent[i] !== i) { parent[i] = parent[parent[i]]; i = parent[i]; } return i; }
+    var reasons = {};
+    for (var i = 0; i < src.length; i++) {
+      for (var j = i + 1; j < src.length; j++) {
+        var a = src[i], b = src[j], dup = false, why = '';
+        var da = normDoi(a.doi), db = normDoi(b.doi);
+        if (da && db && da === db) { dup = true; why = 'aynı DOI'; }
+        if (!dup) {
+          var ta = normTitle(a.title), tb = normTitle(b.title);
+          var ya = String(a.year || '').replace(/\D/g, ''), yb = String(b.year || '').replace(/\D/g, '');
+          if (ta && tb && ya === yb && (ta === tb || (Math.min(ta.length, tb.length) >= 12 && bigramSim(ta, tb) >= 0.9))) { dup = true; why = 'çok benzer başlık ve aynı yıl'; }
+        }
+        if (dup) { parent[find(i)] = find(j); reasons[a.id] = reasons[a.id] || why; reasons[b.id] = reasons[b.id] || why; }
+      }
+    }
+    var groups = {};
+    src.forEach(function (s, i) { var r = find(i); (groups[r] = groups[r] || []).push(s); });
+    return Object.keys(groups).map(function (k) { return groups[k]; }).filter(function (g) { return g.length > 1; }).map(function (g) {
+      return { ids: g.map(function (s) { return s.id; }), label: g.map(function (s) { return s.title || s.authors; }).join('  ↔  '), why: reasons[g[0].id] || '' };
+    });
+  }
+
+  function allChapterText() {
+    syncEditorToState();
+    return state.chapters.map(function (c) { return htmlToText(c.content || ''); }).join('\n').replace(/\s+/g, ' ');
+  }
+
+  function escapeRe(s) { return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+
+  function isSourceCited(s, text, style) {
+    if (!text) return false;
+    if (style === 'ieee') {
+      var n = ieeeIndexOf(s);
+      if (new RegExp('\\[\\s*' + n + '\\s*[,\\]]').test(text)) return true;
+      var ranges = text.match(/\[\s*\d+\s*[-–]\s*\d+\s*\]/g) || [];
+      for (var k = 0; k < ranges.length; k++) { var mr = ranges[k].match(/\d+/g); if (n >= +mr[0] && n <= +mr[1]) return true; }
+    }
+    var a = parseAuthors(s.authors);
+    var year = String(s.year || '').replace(/\D/g, '');
+    var low = text.toLocaleLowerCase('tr-TR');
+    if (!a.length) {
+      var st = String(s.title || '').trim().split(/\s+/).slice(0, 2).join(' ').toLocaleLowerCase('tr-TR');
+      return !!st && low.indexOf(st) >= 0;
+    }
+    var surname = String(a[0].last || '').toLocaleLowerCase('tr-TR');
+    if (!surname) return false;
+    var re = new RegExp(escapeRe(surname), 'g');
+    var m;
+    while ((m = re.exec(low))) {
+      if (!year || style === 'mla') return true;
+      var win = low.slice(m.index, m.index + surname.length + 90);
+      if (win.indexOf(year) >= 0) return true;
+    }
+    return false;
+  }
+
+  function sourceShortLabel(s) {
+    var a = parseAuthors(s.authors);
+    return (a.length ? a[0].last : 'Yazar yok') + (s.year ? ' (' + s.year + ')' : '') + (s.title ? ' – ' + (s.title.length > 70 ? s.title.slice(0, 70) + '…' : s.title) : '');
+  }
+
+  function renderBibCheck() {
+    var box = $('#bibCheck');
+    if (!box) return;
+    if (!state.sources.length) {
+      box.innerHTML = '<h3>Kaynakça Kontrolü</h3><ul><li class="info"><span class="bc-ico">ℹ</span><span>Kaynak ekledikçe burada tekrar eden kaynakları ve metinde henüz atıf yapılmamış kaynakları kontrol edeceğim.</span></li></ul>';
+      return;
+    }
+    var dups = findDuplicateGroups();
+    var text = allChapterText();
+    var cited = [], uncited = [];
+    state.sources.forEach(function (s) { (isSourceCited(s, text, state.citationStyle) ? cited : uncited).push(s); });
+    var dupIds = {};
+    dups.forEach(function (g) { g.ids.forEach(function (id) { dupIds[id] = true; }); });
+    var uncitedIds = {};
+    uncited.forEach(function (s) { uncitedIds[s.id] = true; });
+    var items = [];
+    if (dups.length) {
+      items.push('<li class="warn"><span class="bc-ico">⚠</span><span><strong>' + dups.length + ' tekrar eden kaynak grubu bulundu.</strong> Aynı kaynağı iki kez eklemiş olabilirsin; işaretli kaynakları kontrol edip fazlalığı silebilirsin.<ul class="bc-sub">' +
+        dups.map(function (g) { return '<li>' + esc(g.label) + ' <em>(' + esc(g.why) + ')</em></li>'; }).join('') + '</ul></span></li>');
+    } else {
+      items.push('<li class="ok"><span class="bc-ico">✓</span><span>Tekrar eden kaynak yok.</span></li>');
+    }
+    var hasChapters = state.chapters.length > 0;
+    var summary = hasChapters ? (cited.length + ' kaynağın metinde atıf yapılmış, ' + uncited.length + ' kaynağın henüz hiçbir bölümde geçmiyor.') : 'Henüz bölüm yazılmadığı için atıf kontrolü yapılamadı.';
+    var warn = hasChapters && uncited.length > 0;
+    items.push('<li class="' + (warn ? 'warn' : (hasChapters ? 'ok' : 'info')) + '"><span class="bc-ico">' + (warn ? '⚠' : (hasChapters ? '✓' : 'ℹ')) + '</span><span>' + esc(summary) +
+      (warn ? '<ul class="bc-sub">' + uncited.map(function (s) { return '<li>' + esc(sourceShortLabel(s)) + '</li>'; }).join('') + '</ul><small>İpucu: “5. Bölüm Bölüm Yaz” sayfasındaki “Kaynak Ekle (Atıf)” düğmesiyle bu kaynakları metne kolayca ekleyebilirsin. Kullanmadığın kaynağı kaynakçadan çıkarman da gerekebilir.</small>' : '') +
+      '</span></li>');
+    box.innerHTML = '<h3>Kaynakça Kontrolü <span class="pill">' + state.sources.length + ' kaynak</span></h3><ul>' + items.join('') + '</ul>';
+
+    $$('#bibList .bib-item').forEach(function (li) {
+      var id = li.getAttribute('data-id');
+      li.classList.toggle('bib-dup', !!dupIds[id]);
+      Array.prototype.forEach.call(li.querySelectorAll('.bib-dup-badge, .bib-uncited-badge'), function (x) { x.remove(); });
+      var typeEl = li.querySelector('.bib-type');
+      if (typeEl && dupIds[id]) typeEl.insertAdjacentHTML('afterend', '<span class="bib-dup-badge">Tekrar olabilir</span>');
+      if (typeEl && uncitedIds[id] && hasChapters) typeEl.insertAdjacentHTML('afterend', '<span class="bib-uncited-badge">Metinde geçmiyor</span>');
+    });
+  }
+
+  function bindReferenceHelpers() {
+    $$('.qi-tab').forEach(function (b) { b.addEventListener('click', function () { showQiTab(b.getAttribute('data-qi-tab')); }); });
+    $('#doiForm').addEventListener('submit', function (e) { e.preventDefault(); runDoiIsbnLookup(); });
+    $$('[data-doi-example]').forEach(function (b) {
+      b.addEventListener('click', function () { runDoiIsbnLookup(b.getAttribute('data-doi-example')); });
+    });
+    $('#pasteParseBtn').addEventListener('click', function () { runSmartPaste(); });
+    $$('[data-paste-example]').forEach(function (b) {
+      b.addEventListener('click', function () { runSmartPaste(PASTE_EXAMPLES[b.getAttribute('data-paste-example')]); });
+    });
+
+    var ed = $('#chapterEditor');
+    ['keyup', 'mouseup', 'input', 'focus'].forEach(function (ev) { ed.addEventListener(ev, rememberEditorSelection); });
+    document.addEventListener('selectionchange', function () { if (document.activeElement === ed) rememberEditorSelection(); });
+    var citeBtn = $('#insertCiteBtn');
+    citeBtn.addEventListener('mousedown', function (e) { e.preventDefault(); rememberEditorSelection(); });
+    citeBtn.addEventListener('click', openCiteModal);
+    $('#citeModalClose').addEventListener('click', function () { closeCiteModal(true); });
+    $('#citeModalCancel').addEventListener('click', function () { closeCiteModal(true); });
+    $('#citeBackdrop').addEventListener('click', function (e) { if (e.target === this) closeCiteModal(true); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('#citeBackdrop').hidden) closeCiteModal(true); });
+    $('#citeSearch').addEventListener('input', renderCiteList);
+    $('#citeList').addEventListener('click', function (e) {
+      var go = e.target.closest('#citeGoRefs');
+      if (go) { closeCiteModal(false); showView('references'); return; }
+      var b = e.target.closest('[data-cite-id]');
+      if (!b) return;
+      var s = state.sources.find(function (x) { return x.id === b.getAttribute('data-cite-id'); });
+      if (!s) return;
+      var cite = citationForSource(s);
+      closeCiteModal(false);
+      insertCitationAtCursor(cite);
+      toast('Atıf eklendi: ' + cite, 'success');
+    });
+
+    $('#copyBibWordBtn').addEventListener('click', copyBibliographyForWord);
+  }
+
+
   /* ---------------- Başlat ---------------- */
   function init() {
     storageOK = storageAvailable();
@@ -3701,6 +4440,7 @@
     bindEvents();
     bindBeginnerEvents();
     bindUpgradeEvents();
+    bindReferenceHelpers();
     renderAll();
     var initial = location.hash.replace('#', '');
     showView(VIEW_TITLES[initial] ? initial : 'dashboard', false);
