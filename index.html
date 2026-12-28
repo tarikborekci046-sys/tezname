@@ -48,11 +48,12 @@
       <p class="nav-caption">Tez yolculuğun</p>
       <button class="nav-item active" data-view="dashboard" aria-current="page"><span class="nav-num">1</span><span>Neredeyim?</span></button>
       <button class="nav-item" data-view="topic"><span class="nav-num">2</span><span>Konu Bul &amp; Netleştir</span></button>
-      <button class="nav-item" data-view="design"><span class="nav-num">3</span><span>Planla &amp; Özet Çıkar</span></button>
-      <button class="nav-item" data-view="writing"><span class="nav-num">4</span><span>Bölüm Bölüm Yaz</span></button>
-      <button class="nav-item" data-view="references"><span class="nav-num">5</span><span>Kaynakça Ekle</span></button>
-      <button class="nav-item" data-view="checklist"><span class="nav-num">6</span><span>Teslim Öncesi Kontrol</span></button>
-      <button class="nav-item" data-view="guide"><span class="nav-num">7</span><span>Sıfırdan Tez Rehberi</span></button>
+      <button class="nav-item" data-view="complex"><span class="nav-num">3</span><span>Karmaşık İşler</span></button>
+      <button class="nav-item" data-view="design"><span class="nav-num">4</span><span>Planla &amp; Özet Çıkar</span></button>
+      <button class="nav-item" data-view="writing"><span class="nav-num">5</span><span>Bölüm Bölüm Yaz</span></button>
+      <button class="nav-item" data-view="references"><span class="nav-num">6</span><span>Kaynakça Ekle</span></button>
+      <button class="nav-item" data-view="checklist"><span class="nav-num">7</span><span>Teslim Öncesi Kontrol</span></button>
+      <button class="nav-item" data-view="guide"><span class="nav-num">8</span><span>Sıfırdan Tez Rehberi</span></button>
     </nav>
 
     <div class="sidebar-progress">
@@ -83,6 +84,22 @@
         <p class="eyebrow">1 · Neredeyim?</p>
         <h1 id="dashTitle">Merhaba! Tezine birlikte başlayalım</h1>
         <p class="lead" id="dashSubtitle">Burada nerede olduğunu ve sıradaki tek adımını göreceksin. Her şey küçük adımlarla ilerler.</p>
+      </div>
+
+      <!-- Konuya özel yol haritası motoru -->
+      <div class="card topic-engine" id="topicEngineCard">
+        <div class="te-head">
+          <p class="eyebrow">Konuya Özel Yol Haritası</p>
+          <h2>Tez Konunu Yaz → Sana Özel Yol Haritanı Çıkaralım</h2>
+          <p class="muted">Konunu ya da aklındaki başlığı olduğu gibi yaz. Tezname konunu inceler, alanını ve araştırma yaklaşımını tahmin eder ve 8 adımlık, konuna özel bir yol haritası ile kaynak arama bağlantıları hazırlar. Her şey bu cihazda yapılır.</p>
+        </div>
+        <form class="te-form" id="topicEngineForm" autocomplete="off">
+          <label class="sr-only" for="topicEngineInput">Tez konun</label>
+          <input type="text" id="topicEngineInput" placeholder="Örn. Üniversite öğrencilerinde sosyal medya bağımlılığının akademik başarıya etkisi" maxlength="220">
+          <button type="submit" class="btn btn-gold" id="topicEngineBtn">Yol Haritamı Oluştur</button>
+        </form>
+        <div class="chip-row te-chips" id="topicEngineChips" aria-label="Örnek konular"></div>
+        <div class="te-result" id="topicEngineResult" hidden aria-live="polite"></div>
       </div>
 
       <div class="next-card" id="nextCard">
@@ -185,6 +202,16 @@
         <p class="lead">Üç basit soruyu cevapla; sana uygun, net yazılmış tez başlığı önerileri ve araştırma soruları hazırlayalım. Beğendiğini tek tıkla tez konun yapabilirsin.</p>
       </div>
 
+      <div class="card topic-engine-mini">
+        <div class="card-head">
+          <div>
+            <h2>Konun zaten belli mi?</h2>
+            <p class="muted">Konunu yaz; sana özel 8 adımlık yol haritanı, kaynak arama bağlantılarını ve araştırma sorularını hazırlayalım.</p>
+          </div>
+          <button type="button" class="btn btn-gold" data-goto-engine>Konumu Yaz, Yol Haritamı Çıkar</button>
+        </div>
+      </div>
+
       <div class="topic-layout">
         <div class="card">
           <div class="card-head"><h2>3 Soruda Konunu Bul</h2></div>
@@ -242,11 +269,117 @@
       </div>
     </section>
 
+    <!-- ============ KARMAŞIK İŞLER ============ -->
+    <section class="view" id="view-complex" data-view="complex" hidden>
+      <div class="page-head">
+        <p class="eyebrow">3 · Karmaşık İşler</p>
+        <h1>Karmaşık İşler Yardımcısı</h1>
+        <p class="lead">Tez yazarken en çok takılınan beş işi burada adım adım birlikte çözüyoruz. Her araç, tezine doğrudan kopyalayabileceğin hazır metinler üretir.</p>
+        <p class="cx-topic-note" id="cxTopicNote"></p>
+      </div>
+
+      <div class="cx-tabs" id="cxTabs" role="tablist" aria-label="Karmaşık işler araçları">
+        <button type="button" class="cx-tab active" role="tab" data-cx-tab="method" aria-selected="true"><span class="cx-tab-num">1</span><span>Yöntem &amp; İstatistik Seçici</span></button>
+        <button type="button" class="cx-tab" role="tab" data-cx-tab="sample" aria-selected="false"><span class="cx-tab-num">2</span><span>Örneklem Büyüklüğü</span></button>
+        <button type="button" class="cx-tab" role="tab" data-cx-tab="matrix" aria-selected="false"><span class="cx-tab-num">3</span><span>Literatür Özet Tablosu</span></button>
+        <button type="button" class="cx-tab" role="tab" data-cx-tab="survey" aria-selected="false"><span class="cx-tab-num">4</span><span>Anket / Görüşme Taslağı</span></button>
+        <button type="button" class="cx-tab" role="tab" data-cx-tab="para" aria-selected="false"><span class="cx-tab-num">5</span><span>İntihal &amp; Parafraz Koçu</span></button>
+      </div>
+
+      <!-- 1. Yöntem & İstatistik Seçici -->
+      <div class="card cx-panel" id="cx-method" role="tabpanel">
+        <div class="card-head"><div><h2>Yöntem &amp; İstatistik Seçici</h2><p class="muted">Üç basit soruyu cevapla; hangi araştırma desenini ve hangi istatistik testini kullanman gerektiğini, hangi programla yapacağını ve yöntem bölümüne yapıştırabileceğin hazır paragrafı görelim.</p></div></div>
+        <div class="cx-questions" id="msQuestions"></div>
+        <div class="form-actions"><button type="button" class="btn btn-primary" id="msRunBtn">Önerimi Göster</button></div>
+        <div class="cx-output" id="msOutput" hidden aria-live="polite"></div>
+      </div>
+
+      <!-- 2. Örneklem -->
+      <div class="card cx-panel" id="cx-sample" role="tabpanel" hidden>
+        <div class="card-head"><div><h2>Örneklem Büyüklüğü Hesaplayıcı</h2><p class="muted">“Kaç kişiye anket yapmalıyım?” sorusunun cevabı. Evrenini (araştırdığın tüm grup) ve istediğin kesinliği seç; en az kaç kişiye ulaşman gerektiğini hesaplayalım.</p></div></div>
+        <form class="form-grid cx-form" id="ssForm" autocomplete="off">
+          <label class="field"><span>Evren büyüklüğü (toplam kişi sayısı)</span>
+            <input type="number" id="ssN" min="1" step="1" placeholder="Örn. 5000" inputmode="numeric">
+            <label class="check-inline"><input type="checkbox" id="ssUnknown"> <span>Bilinmiyor / Çok büyük</span></label>
+            <small class="hint">Örn. okuldaki tüm öğrenciler, hastanedeki tüm hemşireler. Bilmiyorsan kutuyu işaretle.</small>
+          </label>
+          <label class="field"><span>Güven düzeyi</span>
+            <select id="ssConf"><option value="90">%90</option><option value="95" selected>%95 (en yaygın)</option><option value="99">%99</option></select>
+            <small class="hint">Sonuçların evreni ne kadar güvenle temsil etmesini istediğin. Tezlerde genellikle %95 kullanılır.</small>
+          </label>
+          <label class="field"><span>Hata payı</span>
+            <select id="ssErr"><option value="3">%3 (daha kesin, daha çok kişi)</option><option value="5" selected>%5 (en yaygın)</option><option value="10">%10 (daha az kişi, daha kaba)</option></select>
+            <small class="hint">Sonuçların gerçek değerden en fazla ne kadar sapmasını kabul ettiğin.</small>
+          </label>
+          <div class="form-actions field-wide"><button type="submit" class="btn btn-primary">Hesapla</button></div>
+        </form>
+        <div class="cx-output" id="ssOutput" hidden aria-live="polite"></div>
+      </div>
+
+      <!-- 3. Literatür matrisi -->
+      <div class="card cx-panel" id="cx-matrix" role="tabpanel" hidden>
+        <div class="card-head"><div><h2>Literatür Özet Tablosu (Okuma Matrisi)</h2><p class="muted">Okuduğun her makale ya da tez için bir satır ekle. Sonra “Literatür Bölümüne Aktar” ile tüm satırları düzenli bir literatür özetine dönüştür.</p></div><span class="pill" id="litCount">0 kaynak</span></div>
+        <div class="table-scroll">
+          <table class="lit-table" id="litTable">
+            <thead><tr><th>Yazar &amp; Yıl</th><th>Konu / Amaç</th><th>Yöntem / Örneklem</th><th>Temel Bulgu</th><th>Benim Tezime Katkısı</th><th><span class="sr-only">Sil</span></th></tr></thead>
+            <tbody id="litBody"></tbody>
+          </table>
+        </div>
+        <div class="form-actions cx-actions">
+          <button type="button" class="btn btn-outline" id="litAddBtn">+ Satır Ekle</button>
+          <button type="button" class="btn btn-primary" id="litExportBtn">Literatür Bölümüne Aktar</button>
+          <button type="button" class="btn btn-ghost" id="litCopyBtn">Özeti Kopyala</button>
+        </div>
+        <div class="cx-output" id="litOutput" hidden></div>
+      </div>
+
+      <!-- 4. Anket / görüşme -->
+      <div class="card cx-panel" id="cx-survey" role="tabpanel" hidden>
+        <div class="card-head"><div><h2>Anket / Görüşme Sorusu Taslak Oluşturucu</h2><p class="muted">Tez konuna göre demografik ve konuya özel başlangıç soruları ile katılımcılara gösterilecek gönüllü katılım / etik onam metnini hazırlar.</p></div></div>
+        <div class="form-grid cx-form">
+          <label class="field field-wide"><span>Tez konun</span><input type="text" id="svTopic" maxlength="220" placeholder="Tez konun burada görünür; değiştirebilirsin"></label>
+          <fieldset class="field field-wide cx-fieldset"><legend>Taslak türü</legend>
+            <div class="cx-options" id="svType">
+              <label class="cx-opt"><input type="radio" name="svType" value="likert" checked><span><strong>5’li Likert Anket Taslağı</strong><small>Çok kişiden sayısal veri toplamak için</small></span></label>
+              <label class="cx-opt"><input type="radio" name="svType" value="interview"><span><strong>Yarı Yapılandırılmış Görüşme Formu</strong><small>Az kişiyle derinlemesine konuşmak için</small></span></label>
+            </div>
+          </fieldset>
+          <div class="form-actions field-wide"><button type="button" class="btn btn-primary" id="svRunBtn">Taslağı Oluştur</button></div>
+        </div>
+        <div class="cx-output" id="svOutput" hidden aria-live="polite"></div>
+      </div>
+
+      <!-- 5. Parafraz -->
+      <div class="card cx-panel" id="cx-para" role="tabpanel" hidden>
+        <div class="card-head"><div><h2>İntihal (Benzerlik) Azaltma &amp; Parafraz Koçu</h2><p class="muted">Soldaki kutuya kaynaktaki cümleyi yapıştır, sağdaki kutuya aynı bilgiyi kendi cümlelerinle yaz. Ne kadar benzediğini anında görelim.</p></div></div>
+        <div class="para-grid">
+          <label class="field"><span>Kaynaktaki cümle</span><textarea id="paraSource" rows="6" placeholder="Kaynaktan aldığın cümleyi buraya yapıştır…"></textarea></label>
+          <label class="field"><span>Senin yeniden yazdığın hâli</span><textarea id="paraMine" rows="6" placeholder="Aynı bilgiyi kendi kelimelerinle ve kendi cümle yapınla yaz…"></textarea></label>
+        </div>
+        <div class="para-meter" id="paraMeter" aria-live="polite"></div>
+        <div class="para-examples">
+          <h3>İyi ve kötü parafraz örnekleri</h3>
+          <div class="para-ex-grid">
+            <div class="para-ex"><p class="para-ex-label">Kaynak cümle</p><p>“Uzaktan eğitim sürecinde öğrencilerin motivasyonu, öğretmenle kurulan etkileşimin niteliğine bağlı olarak değişmektedir.”</p></div>
+            <div class="para-ex bad"><p class="para-ex-label">✗ Kötü parafraz (yalnızca birkaç kelime değişmiş)</p><p>“Uzaktan eğitim döneminde öğrencilerin motivasyonu, öğretmenle kurulan etkileşimin kalitesine bağlı olarak değişmektedir.”</p><p class="muted">Kelimelerin çoğu aynı sırada duruyor; benzerlik programları bunu eşleşme olarak yakalar.</p></div>
+            <div class="para-ex good"><p class="para-ex-label">✓ İyi parafraz (yapı ve kelimeler değişmiş, kaynak belirtilmiş)</p><p>Çevrim içi derslerde öğrencinin derse olan isteği, öğretim elemanıyla ne kadar sağlıklı iletişim kurabildiğine göre farklılaşabilmektedir (Yazar, 2021).</p></div>
+          </div>
+          <ul class="para-tips">
+            <li>Cümlenin sırasını değiştir: sonucu başa, nedeni sona al.</li>
+            <li>Kelimeleri eş anlamlılarıyla değiştir ama anlamı koru.</li>
+            <li>Uzun cümleyi iki kısa cümleye böl ya da iki kısa cümleyi birleştir.</li>
+            <li>Kaynağa bakmadan yaz: önce oku, kapat, sonra hatırladığını yaz.</li>
+            <li>Kendi cümlenle yazsan bile bilginin yanına <strong>(Yazar, Yıl)</strong> biçiminde kaynak göster. Parafraz, kaynağı gizleme izni değildir.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
     <!-- ============ YAZIM ============ -->
     <section class="view" id="view-writing" data-view="writing" hidden>
       <div class="page-head page-head-row">
         <div>
-          <p class="eyebrow">4 · Bölüm Bölüm Yaz</p>
+          <p class="eyebrow">5 · Bölüm Bölüm Yaz</p>
           <h1>Tezini bölüm bölüm yaz</h1>
           <p class="lead">Tez, tek seferde yazılan dev bir metin değil; küçük bölümlerin toplamıdır. Her bölümde ne yazacağını anlatan bir rehber ve boş sayfayla kalmaman için hazır taslak başlangıçları var.</p>
         </div>
@@ -318,6 +451,7 @@
               <summary>Bu bölümde tam olarak ne yazmalısın?</summary>
               <div class="coach-body">
                 <ul id="coachList"></ul>
+                <p class="coach-topic" id="coachTopicTip" hidden></p>
                 <div class="coach-actions">
                   <button type="button" class="btn btn-outline btn-sm" id="draftStarterBtn">Taslak Başlangıç Ekle</button>
                   <span class="fine-print">Köşeli parantezli yerleri [böyle] kendi bilgilerinle doldur.</span>
@@ -362,7 +496,7 @@
     <!-- ============ KAYNAKÇA ============ -->
     <section class="view" id="view-references" data-view="references" hidden>
       <div class="page-head">
-        <p class="eyebrow">5 · Kaynakça Ekle</p>
+        <p class="eyebrow">6 · Kaynakça Ekle</p>
         <h1>Okuduğun kaynakları düzenli şekilde yaz</h1>
         <p class="lead">Kaynağın bilgilerini kutulara yaz; kaynakçaya nasıl yazılacağını ve metnin içinde nasıl gösterileceğini senin yerine hazırlayalım. Çoğu üniversite APA 7 stilini ister; emin değilsen APA 7 ile devam et.</p>
       </div>
@@ -556,7 +690,7 @@
     <section class="view" id="view-design" data-view="design" hidden>
       <div class="page-head page-head-row">
         <div>
-          <p class="eyebrow">3 · Planla &amp; Özet Çıkar</p>
+          <p class="eyebrow">4 · Planla &amp; Özet Çıkar</p>
           <h1>Yazmadan önce planını çıkar</h1>
           <p class="lead">Teze başlamadan önce “Neyi, neden ve nasıl araştırıyorum?” sorularına kısa cevaplar vermek işini çok kolaylaştırır. Her kutunun altında ne yazman gerektiği anlatılıyor; takılırsan hazır başlangıç cümlesi ekleyebilir ya da örneğe bakabilirsin.</p>
         </div>
@@ -616,7 +750,7 @@
         <!-- ============ REHBER ============ -->
     <section class="view" id="view-guide" data-view="guide" hidden>
       <div class="page-head">
-        <p class="eyebrow">7 · Sıfırdan Tez Rehberi</p>
+        <p class="eyebrow">8 · Sıfırdan Tez Rehberi</p>
         <h1>Tez hakkında merak ettiğin her şey</h1>
         <p class="lead">Hiç tez yazmamış biri için hazırlanmış sade anlatımlı cevaplar, kısa sözlük ve danışman hocana gönderebileceğin hazır e-postalar.</p>
       </div>
@@ -654,7 +788,7 @@
     <!-- ============ KONTROL ============ -->
     <section class="view" id="view-checklist" data-view="checklist" hidden>
       <div class="page-head">
-        <p class="eyebrow">6 · Teslim Öncesi Kontrol</p>
+        <p class="eyebrow">7 · Teslim Öncesi Kontrol</p>
         <h1>Tezini teslim etmeden önce kontrol et</h1>
         <p class="lead">Üniversiteler tezin nasıl görüneceğine dair kurallar koyar: kenar boşlukları, yazı tipi, sayfa numaraları gibi. Aşağıdaki her maddenin altında bunu Word’de nasıl yapacağın yazıyor. Kurallar okuldan okula değişebildiği için kendi okulunun “tez yazım kılavuzu” ile karşılaştır.</p>
       </div>

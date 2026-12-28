@@ -295,6 +295,10 @@
     s.checklist.forEach(function (c, i) { c.items.forEach(function (it, j) { it.done = j < checkDone[i]; }); });
     s.checklist[0].items.push({ id: uid(), text: 'Bölüm başlıkları yeni sayfadan başlıyor', done: true, custom: true });
 
+    s.litMatrix = [
+      { id: uid(), author: 'Kaya (2020)', aim: 'Uzaktan eğitimde üniversite öğrencilerinin öz-yeterlik algılarını incelemek', method: 'Tarama modeli; 410 üniversite öğrencisi, ölçek', finding: 'Çevrim içi etkileşim arttıkça akademik öz-yeterlik artmaktadır.', contribution: 'Öz-yeterlik ölçeği seçimi için yol gösterici.', example: false },
+      { id: uid(), author: 'Demir ve Şahin (2022)', aim: 'Uzaktan eğitim deneyimlerini öğrenci görüşleriyle anlamak', method: 'Nitel; 14 öğrenciyle yarı yapılandırılmış görüşme', finding: 'Teknik sorunlar ve iletişim eksikliği motivasyonu düşürmektedir.', contribution: 'Tartışma bölümünde nicel bulguları açıklamak için kullanılacak.', example: false }
+    ];
     s.pomodoro = { mode: 25, sessionsTotal: 14, sessionsToday: 3, focusMinutes: 350, today: todayKey() };
     s.daily = { goal: 600, date: todayKey(), baseline: 0 };
     var total = s.chapters.reduce(function (a, c) { return a + chapterWords(c); }, 0);
@@ -389,7 +393,32 @@
         }) : []
       };
     }
+    normalizeUpgrade(raw, s);
     return s;
+  }
+
+  function normalizeUpgrade(raw, s) {
+    s.plan = null;
+    if (raw && raw.plan && typeof raw.plan === 'object' && typeof raw.plan.topic === 'string' && Array.isArray(raw.plan.stages)) {
+      s.plan = raw.plan;
+      s.plan.keywords = Array.isArray(s.plan.keywords) ? s.plan.keywords.map(String) : [];
+      s.plan.stages = s.plan.stages.filter(function (st) { return st && typeof st === 'object'; }).map(function (st) {
+        return { title: String(st.title || ''), goal: String(st.goal || ''), tip: String(st.tip || ''), deliverable: String(st.deliverable || ''), tasks: Array.isArray(st.tasks) ? st.tasks.map(String) : [] };
+      });
+      ['problem', 'purpose', 'hypotheses', 'method', 'design', 'query', 'field', 'approach'].forEach(function (k) { s.plan[k] = String(s.plan[k] || ''); });
+      s.plan.questions = Array.isArray(s.plan.questions) ? s.plan.questions.map(String) : [];
+      s.plan.chapterTips = s.plan.chapterTips && typeof s.plan.chapterTips === 'object' ? s.plan.chapterTips : {};
+      s.plan.applied = !!s.plan.applied;
+    }
+    s.litMatrix = null;
+    if (raw && Array.isArray(raw.litMatrix)) {
+      s.litMatrix = raw.litMatrix.filter(function (r) { return r && typeof r === 'object'; }).map(function (r) {
+        var o = { id: r.id || uid(), example: !!r.example };
+        ['author', 'aim', 'method', 'finding', 'contribution'].forEach(function (k) { o[k] = typeof r[k] === 'string' ? r[k] : ''; });
+        return o;
+      });
+    }
+    s.cxTab = raw && typeof raw.cxTab === 'string' ? raw.cxTab : 'method';
   }
 
   function loadState() {
@@ -521,7 +550,7 @@
   }
 
   /* ---------------- Görünüm geçişleri ---------------- */
-  var VIEW_TITLES = { dashboard: 'Neredeyim?', topic: 'Konu Bul & Netleştir', design: 'Planla & Özet Çıkar', writing: 'Bölüm Bölüm Yaz', references: 'Kaynakça Ekle', checklist: 'Teslim Öncesi Kontrol', guide: 'Sıfırdan Tez Rehberi', focus: 'Araçlar & Yedekleme' };
+  var VIEW_TITLES = { dashboard: 'Neredeyim?', topic: 'Konu Bul & Netleştir', design: 'Planla & Özet Çıkar', writing: 'Bölüm Bölüm Yaz', references: 'Kaynakça Ekle', checklist: 'Teslim Öncesi Kontrol', guide: 'Sıfırdan Tez Rehberi', complex: 'Karmaşık İşler', focus: 'Araçlar & Yedekleme' };
   var currentView = 'dashboard';
 
   function showView(view, pushHash) {
@@ -543,6 +572,8 @@
     if (view === 'topic') { renderTopicResults(); }
     if (view === 'guide') { renderGuide(); renderEmails(); }
     if (view === 'dashboard') { renderNextAction(); }
+    if (view === 'complex') { renderComplexTopicNote(); renderLitMatrix(); }
+    if (view === 'writing') { renderCoachTopic(); }
     var toolsBtn = $('#toolsNavBtn');
     if (toolsBtn) toolsBtn.classList.toggle('active', view === 'focus');
     closeDrawer();
@@ -1645,6 +1676,7 @@
     renderFocus();
     renderKPIs();
     refreshBeginnerUI();
+    if (typeof renderUpgradeAll === 'function') renderUpgradeAll();
   }
 
   /* ---------------- Olaylar ---------------- */
@@ -2153,6 +2185,7 @@
     } else {
       html = '<p class="wiz-step">Soru 4 / 4 · İsteğe bağlı</p><h2 id="wizardTitle">Adın ve yaklaşık teslim süren</h2><p class="wiz-lead">İstersen boş bırakabilirsin; sonradan da ekleyebilirsin.</p>' +
         '<label class="field wiz-field"><span>Adın</span><input type="text" id="wizName" placeholder="Adın (isteğe bağlı)" value="' + esc(wizard.name) + '" maxlength="80"></label>' +
+        '<label class="field wiz-field wiz-topic"><span>Tez konun (biliyorsan)</span><input type="text" id="wizTopic" placeholder="Örn. Hemşirelerde tükenmişlik sendromu" value="' + esc(wizard.topic || '') + '" maxlength="220"><small class="hint">Yazarsan konuna özel 8 adımlık yol haritanı ve araştırma sorularını hazırlarız. Bilmiyorsan boş bırak.</small></label>' +
         '<span class="wiz-label">Teslime yaklaşık ne kadar süren var?</span>' +
         '<div class="wiz-cards wiz-cards-small">' + WIZ_MONTHS.map(function (o) {
           var on = o.v === wizard.months;
@@ -2177,7 +2210,8 @@
       field: state.onboarding.field || '',
       stage: state.onboarding.stage || '',
       name: state.meta.student || '',
-      months: ''
+      months: '',
+      topic: state.meta.title || ''
     };
     $('#wizardBackdrop').hidden = false;
     document.body.classList.add('no-scroll');
@@ -2199,6 +2233,7 @@
     if (s === 3 && !wizard.stage) { toast('Devam etmek için bir seçenek işaretle.', 'error'); return; }
     if (s === 4) {
       var n = $('#wizName'); if (n) wizard.name = n.value.trim();
+      var wt = $('#wizTopic'); if (wt) wizard.topic = wt.value.trim();
       finishWizard();
       return;
     }
@@ -2233,8 +2268,28 @@
     else if (!chaptersHaveText) applySkeleton(true);
 
     // Başlangıç adımına göre yol haritası: konusu belli olan için konu seçimi tamamlanmış sayılır
+    var wizHadProgress = roadmapHasProgress();
     if (state.onboarding.stage === 'topic' && state.roadmap[0]) {
       state.roadmap[0].tasks.forEach(function (t) { t.done = true; });
+    }
+    var wizTopic = (wizard.topic || '').trim();
+    var planMade = false;
+    if (wizTopic.length >= 6 && tokenizeTR(wizTopic).length >= 2) {
+      ensurePlanState();
+      state.plan = buildPlan(wizTopic);
+      if (!wizHadProgress) {
+        state.meta.title = state.plan.topic;
+        state.roadmap = state.plan.stages.map(function (st) { return { id: uid(), title: st.title, tasks: st.tasks.map(function (t) { return { id: uid(), text: t, done: false }; }) }; });
+        if (!(state.design.problem || '').trim()) state.design.problem = state.plan.problem;
+        if (!(state.design.purpose || '').trim()) state.design.purpose = state.plan.purpose;
+        if (!(state.design.questions || '').trim()) state.design.questions = state.plan.questions.map(function (q, i) { return (i + 1) + '. ' + q; }).join('\n');
+        if (!(state.design.hypotheses || '').trim()) state.design.hypotheses = state.plan.hypotheses;
+        if (!(state.design.method || '').trim()) state.design.method = state.plan.method;
+        state.plan.applied = true;
+      } else if (!state.meta.title.trim()) {
+        state.meta.title = state.plan.topic;
+      }
+      planMade = true;
     }
     saveState();
     renderAll();
@@ -2242,7 +2297,7 @@
     showView('dashboard');
     var card = $('#nextCard');
     if (card) { card.classList.remove('pulse'); void card.offsetWidth; card.classList.add('pulse'); }
-    toast('Yol haritan hazır! Şimdi yapman gereken tek şey aşağıda yazıyor.', 'success');
+    toast(planMade ? 'Konuna özel yol haritan hazır! Ayrıntılar “Neredeyim?” sayfasının üstündeki kartta.' : 'Yol haritan hazır! Şimdi yapman gereken tek şey aşağıda yazıyor.', 'success');
   }
 
   /* ---------- Şimdi Yapman Gereken Tek Şey ---------- */
@@ -2402,7 +2457,12 @@
     fillDesign();
     renderTopicResults();
     renderNextAction();
-    toast('“' + idea.title + '” tez konun olarak kaydedildi.', 'success');
+    ensurePlanState();
+    state.plan = buildPlan(idea.title);
+    saveState();
+    renderPlan();
+    renderComplexTopicNote();
+    toast('“' + idea.title + '” tez konun oldu. Konuna özel yol haritası “Neredeyim?” sayfasında hazır.', 'success');
   }
 
   /* ---------- Planlama kartları: başlangıç cümleleri ve örnekler ---------- */
@@ -2489,6 +2549,7 @@
     if (!list) return;
     var g = guideForChapter(ch);
     list.innerHTML = g.tips.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('');
+    if (typeof renderCoachTopic === 'function') renderCoachTopic();
   }
 
   function insertDraftStarter() {
@@ -2682,13 +2743,14 @@
     });
     $('#wizardClose').addEventListener('click', function () { closeWizard(true); });
     $('#wizardBackdrop').addEventListener('click', function (e) { if (e.target === $('#wizardBackdrop')) closeWizard(true); });
-    $('#wizardBack').addEventListener('click', function () { if (wizard.step > 0) { if (wizard.step === 4) { var n = $('#wizName'); if (n) wizard.name = n.value.trim(); } wizard.step--; renderWizard(); } });
+    $('#wizardBack').addEventListener('click', function () { if (wizard.step > 0) { if (wizard.step === 4) { var n = $('#wizName'); if (n) wizard.name = n.value.trim(); var wt = $('#wizTopic'); if (wt) wizard.topic = wt.value.trim(); } wizard.step--; renderWizard(); } });
     $('#wizardNext').addEventListener('click', wizardNext);
-    $('#wizardSkip').addEventListener('click', function () { var n = $('#wizName'); if (n) wizard.name = n.value.trim(); finishWizard(); });
+    $('#wizardSkip').addEventListener('click', function () { var n = $('#wizName'); if (n) wizard.name = n.value.trim(); var wt = $('#wizTopic'); if (wt) wizard.topic = wt.value.trim(); finishWizard(); });
     $('#wizardBody').addEventListener('click', function (e) {
       var c = e.target.closest('[data-wiz-key]');
       if (!c) return;
       var nm = $('#wizName'); if (nm) wizard.name = nm.value.trim();
+      var wtt = $('#wizTopic'); if (wtt) wizard.topic = wtt.value.trim();
       wizard[c.getAttribute('data-wiz-key')] = c.getAttribute('data-wiz-value');
       renderWizard();
     });
@@ -2756,6 +2818,874 @@
     if (gs) gs.addEventListener('input', renderGuide);
   }
 
+
+  /* =========================================================
+     Tezname — Konuya Özel Yol Haritası Motoru
+     ========================================================= */
+
+  function ensurePlanState() {
+    if (!state.plan || typeof state.plan !== 'object') state.plan = null;
+    if (!Array.isArray(state.litMatrix)) state.litMatrix = null;
+    if (typeof state.cxTab !== 'string') state.cxTab = 'method';
+  }
+
+  function trLower(s) { return String(s || '').toLocaleLowerCase('tr-TR'); }
+
+  var TR_STOP = ('ve ile bir bu şu o da de ki için gibi ya veya ya da ama fakat ancak ise mi mı mu mü her çok daha en olan olarak olduğu olduğunu ' +
+    'üzerine üzerindeki üzerinde üzerine ilişkin dair yönelik karşı ait göre arasında arasındaki ilişkisi ilişki etkileri etki etkisi etkisinin etkisine etkisini ' +
+    'analizi analiz incelenmesi inceleme incelemesi değerlendirilmesi değerlendirme araştırılması araştırma araştırması belirlenmesi belirlenmesine ' +
+    'örneği örnek çalışması çalışma bakımından açısından kapsamında bağlamında sürecinde süreçleri süreç yönelik rolü önemi düzeyleri düzeylerinin ' +
+    'the of and in on a an to for its with from by at is are').split(/\s+/).filter(Boolean);
+  var TR_STOP_SET = {};
+  TR_STOP.forEach(function (w) { TR_STOP_SET[w] = 1; });
+
+  var SUFFIXES = ['larının', 'lerinin', 'larda', 'lerde', 'lardan', 'lerden', 'ların', 'lerin', 'ları', 'leri', 'ında', 'inde', 'unda', 'ünde', 'ndan', 'nden',
+    'nın', 'nin', 'nun', 'nün', 'daki', 'deki', 'taki', 'teki', 'yla', 'yle', 'lar', 'ler', 'dan', 'den', 'tan', 'ten', 'da', 'de', 'ta', 'te',
+    'ya', 'ye', 'na', 'ne', 'ın', 'in', 'un', 'ün', 'sı', 'si', 'su', 'sü', 'ı', 'i', 'u', 'ü', 'a', 'e'];
+
+  function lightStem(w) {
+    w = trLower(w).replace(/['’].*$/, '');
+    for (var pass = 0; pass < 2; pass++) {
+      for (var i = 0; i < SUFFIXES.length; i++) {
+        var s = SUFFIXES[i];
+        if (w.length - s.length >= 4 && w.slice(-s.length) === s) { w = w.slice(0, -s.length); break; }
+      }
+    }
+    return w;
+  }
+
+  function tokenizeTR(text) {
+    return String(text || '').replace(/[“”"«»()\[\]{}:;,!?.\/\\|]+/g, ' ').split(/\s+/).map(function (w) { return w.replace(/^[-–—]+|[-–—]+$/g, ''); }).filter(Boolean);
+  }
+
+  function extractKeywords(topic) {
+    var toks = tokenizeTR(topic);
+    var phrases = [], cur = [];
+    toks.forEach(function (t) {
+      var lw = trLower(t).replace(/['’].*$/, '');
+      var stem = lightStem(t);
+      var stop = TR_STOP_SET[lw] || TR_STOP_SET[stem] || lw.length < 2 || /^\d+$/.test(lw);
+      if (stop) { if (cur.length) phrases.push(cur); cur = []; }
+      else cur.push(t);
+    });
+    if (cur.length) phrases.push(cur);
+    var chunked = [];
+    function caseBreak(w) {
+      var lw = trLower(w).replace(/['’].*$/, '');
+      if (lw.length < 5) return false;
+      return /(n[ıiuü]n|[ıiuü]n|nd[ae]|l[ae]rd[ae]|d[ae]n|t[ae]n)$/.test(lw) && !/(neden|zaten|bazen)$/.test(lw);
+    }
+    phrases.forEach(function (p) {
+      if (p.length <= 3) { chunked.push(p); return; }
+      var cur = [];
+      p.forEach(function (w, i) {
+        cur.push(w);
+        var last = i === p.length - 1;
+        if (!last && ((caseBreak(w) && cur.length >= 2) || cur.length >= 3)) { chunked.push(cur); cur = []; }
+      });
+      if (cur.length) {
+        if (cur.length === 1 && chunked.length && chunked[chunked.length - 1].length < 3) chunked[chunked.length - 1] = chunked[chunked.length - 1].concat(cur);
+        else chunked.push(cur);
+      }
+    });
+    phrases = chunked;
+    var out = [];
+    phrases.forEach(function (p) {
+      var ph = p.join(' ');
+      if (out.map(trLower).indexOf(trLower(ph)) < 0) out.push(ph);
+    });
+    if (!out.length) out = [String(topic || '').trim()];
+    return out.slice(0, 6);
+  }
+
+  var FIELD_WORDS = {
+    saglik: ['hemşire', 'hemşirelik', 'hasta', 'hastane', 'tıp', 'tıbbi', 'sağlık', 'klinik', 'doktor', 'hekim', 'ebe', 'fizyoterapi', 'beslenme', 'diyet', 'obezite', 'diyabet', 'kanser', 'ilaç', 'eczacı', 'eczacılık', 'cerrahi', 'yoğun bakım', 'aşı', 'hastalık', 'sendrom', 'tükenmişlik', 'depresyon hastaları', 'gebelik', 'yaşlı bakım', 'covid', 'tedavi', 'ameliyat', 'ağrı'],
+    fen: ['güneş', 'enerji', 'panel', 'verimlilik', 'mühendislik', 'yazılım', 'algoritma', 'makine', 'malzeme', 'beton', 'kimya', 'fizik', 'matematik', 'biyoloji', 'sensör', 'robot', 'elektrik', 'elektronik', 'inşaat', 'çevre', 'su arıtma', 'batarya', 'ısı', 'termal', 'simülasyon', 'optimizasyon', 'ağ', 'siber', 'görüntü işleme', 'derin öğrenme', 'nanoteknoloji', 'tarım', 'toprak', 'bitki', 'iklim', 'deprem', 'yapı', 'motor', 'yakıt', 'hidrojen', 'rüzgar', 'rüzgâr', 'fotovoltaik', 'üretim', 'kalite kontrol'],
+    isletme: ['kobi', 'kobiler', 'işletme', 'işletmeler', 'ekonomi', 'ekonomik', 'yönetim', 'pazarlama', 'müşteri', 'marka', 'finans', 'finansal', 'muhasebe', 'banka', 'bankacılık', 'yatırım', 'girişimcilik', 'girişimci', 'insan kaynakları', 'çalışan', 'çalışanlar', 'iş doyumu', 'örgütsel', 'liderlik', 'tedarik', 'lojistik', 'e-ticaret', 'tüketici', 'şirket', 'ihracat', 'enflasyon', 'borsa', 'turizm', 'otel', 'perakende', 'satın alma', 'dijital dönüşüm', 'kurumsal'],
+    sosyal: ['öğrenci', 'öğrenciler', 'öğrencilerinde', 'eğitim', 'öğretmen', 'öğretmenler', 'okul', 'üniversite', 'akademik', 'psikoloji', 'psikolojik', 'sosyal', 'sosyoloji', 'toplum', 'iletişim', 'medya', 'çocuk', 'ergen', 'aile', 'ebeveyn', 'kültür', 'tarih', 'edebiyat', 'dil', 'hukuk', 'siyaset', 'din', 'felsefe', 'kaygı', 'özgüven', 'motivasyon', 'bağımlılık', 'zorbalık', 'rehberlik', 'özel eğitim', 'uzaktan eğitim', 'sanat', 'müzik', 'spor', 'göç', 'kadın', 'toplumsal']
+  };
+  var FIELD_LABELS = { sosyal: 'Sosyal / Eğitim / Psikoloji', fen: 'Fen / Mühendislik / Teknoloji', saglik: 'Sağlık / Tıp / Hemşirelik', isletme: 'İşletme / Ekonomi / Yönetim', genel: 'Genel' };
+
+  function detectField(topic) {
+    var low = ' ' + trLower(topic) + ' ';
+    var stems = tokenizeTR(topic).map(lightStem);
+    var scores = { sosyal: 0, fen: 0, saglik: 0, isletme: 0 };
+    Object.keys(FIELD_WORDS).forEach(function (f) {
+      FIELD_WORDS[f].forEach(function (w) {
+        if (w.indexOf(' ') >= 0) { if (low.indexOf(w) >= 0) scores[f] += 2; return; }
+        var ws = lightStem(w);
+        var hit = stems.some(function (s) { return s === ws || (ws.length >= 5 && s.indexOf(ws) === 0); });
+        if (hit) scores[f] += 1;
+      });
+    });
+    // Sağlık çalışanları / hemşireler işletme ve sosyal sinyallerini bastırsın
+    if (scores.saglik > 0 && /(hemşire|hasta|hastane|tıp|sağlık)/.test(low)) scores.saglik += 1;
+    var best = 'genel', bestScore = 0;
+    ['saglik', 'fen', 'isletme', 'sosyal'].forEach(function (f) { if (scores[f] > bestScore) { best = f; bestScore = scores[f]; } });
+    return best;
+  }
+
+  var APPROACH_LABELS = { nicel: 'Nicel (sayısal veri, anket / ölçüm)', nitel: 'Nitel (görüşme, deneyim ve görüşler)', uygulamali: 'Uygulamalı / Deneysel (tasarım, model, deney)', karma: 'Karma (nicel + nitel birlikte)' };
+
+  function detectApproach(topic) {
+    var low = trLower(topic);
+    var has = function (arr) { return arr.some(function (w) { return low.indexOf(w) >= 0; }); };
+    var karma = has(['karma yöntem', 'karma araştırma', 'karma ']) || /\bkarma\b/.test(low);
+    var nitel = has(['deneyim', 'algı', 'görüş', 'fenomen', 'nitel', 'yaşantı', 'anlamlandır', 'bakış açı', 'metafor', 'söylem', 'gözünden']);
+    var uyg = has(['tasarım', 'geliştiril', 'model', 'algoritma', 'sistem', 'prototip', 'optimizasyon', 'simülasyon', 'deneysel', 'uygulama geliştirme', 'yazılım']);
+    var nicel = has(['etki', 'ilişki', 'fark', 'düzey', 'karşılaştır', 'yordama', 'belirleyici', 'faktör', 'arasındaki']);
+    if (karma || (nitel && nicel) || (has(['karşılaştır']) && nitel)) return 'karma';
+    if (nitel) return 'nitel';
+    if (uyg && !nicel) return 'uygulamali';
+    if (detectField(topic) === 'fen' && /(verimlilik|performans|analiz|ölçüm|karşılaştırmalı)/.test(low) && !/(öğrenci|çalışan|kullanıcı|tüketici|hemşire|öğretmen).*?(görüş|algı|tutum)/.test(low)) return 'uygulamali';
+    if (uyg && /(tasarım|geliştiril|algoritma|prototip)/.test(low)) return 'uygulamali';
+    if (nicel) return 'nicel';
+    if (uyg) return 'uygulamali';
+    return 'genel';
+  }
+
+  function kwJoin(kws, n, sep) {
+    var a = kws.slice(0, n || 3).map(function (k) { return '“' + k + '”'; });
+    if (a.length <= 1) return a.join('');
+    return a.slice(0, -1).join(sep || ', ') + ' ve ' + a[a.length - 1];
+  }
+
+  function searchQuery(kws) {
+    return kws.slice(0, 3).map(function (k) { return k.indexOf(' ') >= 0 ? '"' + k + '"' : k; }).join(' ');
+  }
+
+  function topicCore(topic) {
+    return String(topic || '').trim().replace(/[.?!]+$/, '');
+  }
+
+  /* Konu içindeki "X'in Y'ye etkisi" kalıbını ayırmaya çalış */
+  function splitEffect(topic) {
+    var t = topicCore(topic);
+    var m = t.match(/^(.+?)(?:nın|nin|nun|nün|ın|in|un|ün)\s+(.+?)\s+(?:üzerindeki|üzerine|üzerindeki)?\s*(?:etkisi|etkileri|etkisinin incelenmesi)$/i);
+    if (!m) m = t.match(/^(.+?)\s+(?:ile|ve)\s+(.+?)\s+arasındaki\s+ilişki/i);
+    if (!m) return null;
+    var y = m[2].replace(/\s+(üzerindeki|üzerine)$/i, '').trim();
+    var yw = y.split(/\s+/);
+    var last = yw[yw.length - 1];
+    var stripped = last.replace(/(y[ae]|n[ae]|[ae])$/i, function (suf) { return ''; });
+    // yalnızca ünlüyle biten köklere gelen yönelme ekini at: başarı+ya, motivasyon+a, öğrenci+ye
+    if (stripped !== last && /[aeıioöuü]$/i.test(stripped) && /(y[ae]|n[ae])$/i.test(last)) yw[yw.length - 1] = stripped;
+    else if (stripped !== last && /(n[ae])$/i.test(last) && stripped.length >= 4 && !/[aeıioöuü]$/i.test(last.charAt(last.length - 2))) yw[yw.length - 1] = stripped;
+    return { x: m[1].trim(), y: yw.join(' ') };
+  }
+
+  function buildPlan(topic) {
+    topic = topicCore(topic);
+    var kws = extractKeywords(topic);
+    var field = detectField(topic);
+    var approach = detectApproach(topic);
+    var k1 = kws[0] || topic, k2 = kws[1] || k1, k3 = kws[2] || k2;
+    var K = kwJoin(kws, 3);
+    var eff = splitEffect(topic);
+    var q = [], hyp = '', method = '', design = '';
+    var isQual = approach === 'nitel';
+    var isApplied = approach === 'uygulamali';
+    var isMixed = approach === 'karma';
+
+    if (isApplied) {
+      design = field === 'fen' ? 'Deneysel / tasarım ve geliştirme araştırması' : 'Uygulamalı tasarım araştırması';
+      q = [
+        '“' + topic + '” kapsamında mevcut yöntem, sistem ya da uygulamaların güçlü ve zayıf yönleri nelerdir?',
+        k1 + ' için önerilen ' + (kws.length > 1 ? k2 + ' odaklı ' : '') + 'tasarım, model ya da yöntem nasıl geliştirilebilir?',
+        'Geliştirilen çözüm, belirlenen ölçütlere (verimlilik, doğruluk, maliyet, kullanılabilirlik vb.) göre mevcut yaklaşımlarla karşılaştırıldığında nasıl bir performans göstermektedir?'
+      ];
+      hyp = 'H0: Önerilen çözüm ile mevcut yaklaşım arasında performans ölçütleri açısından anlamlı bir fark yoktur.\nH1: Önerilen çözüm, performans ölçütleri açısından mevcut yaklaşımdan anlamlı biçimde farklıdır (daha iyidir).';
+      method = 'Araştırma, uygulamalı/deneysel bir yaklaşımla yürütülecektir. Önce “' + topic + '” ile ilgili mevcut yöntemler incelenecek, ardından önerilen tasarım/model geliştirilecek ve belirlenen ölçütlerle test edilecektir. Sonuçlar karşılaştırmalı tablolar ve grafiklerle sunulacaktır.';
+    } else if (isQual) {
+      design = 'Nitel araştırma – olgubilim (fenomenoloji) ya da durum çalışması';
+      q = [
+        'Katılımcılar “' + topic + '” konusunu nasıl deneyimlemekte ve anlamlandırmaktadır?',
+        'Katılımcıların ' + k1 + ' ile ilgili görüşleri ve algıları nelerdir?',
+        'Katılımcılara göre ' + k2 + ' sürecinde karşılaşılan sorunlar ve çözüm önerileri nelerdir?'
+      ];
+      hyp = 'Nitel araştırmalarda hipotez kurulmaz; araştırma sorularıyla ilerlenir. Danışmanın isterse bu alanı boş bırakabilirsin.';
+      method = 'Araştırma, nitel araştırma yöntemlerinden olgubilim (fenomenoloji) deseninde yürütülecektir. “' + topic + '” konusunda deneyimi olan katılımcılarla yarı yapılandırılmış görüşmeler yapılacak, görüşme kayıtları yazıya dökülerek tematik analiz ya da içerik analizi ile çözümlenecektir.';
+    } else if (isMixed) {
+      design = 'Karma yöntem – açıklayıcı sıralı desen (önce anket, sonra görüşme)';
+      q = [
+        eff ? eff.x + ' ile ' + eff.y + ' arasında anlamlı bir ilişki var mıdır?' : '“' + topic + '” kapsamında incelenen değişkenlerin düzeyi nedir ve aralarında anlamlı bir ilişki var mıdır?',
+        'İncelenen değişkenler demografik özelliklere göre anlamlı farklılık göstermekte midir?',
+        'Katılımcılar elde edilen nicel sonuçları nasıl açıklamakta ve deneyimlemektedir?'
+      ];
+      hyp = eff ? 'H0: ' + eff.x + ' ile ' + eff.y + ' arasında anlamlı bir ilişki yoktur.\nH1: ' + eff.x + ' ile ' + eff.y + ' arasında anlamlı bir ilişki vardır.'
+        : 'H0: “' + topic + '” kapsamında incelenen değişkenler arasında anlamlı bir ilişki/fark yoktur.\nH1: “' + topic + '” kapsamında incelenen değişkenler arasında anlamlı bir ilişki/fark vardır.';
+      method = 'Araştırma, karma yöntemle ve açıklayıcı sıralı desende yürütülecektir. İlk aşamada “' + topic + '” konusunda anket/ölçek ile nicel veri toplanıp istatistiksel olarak analiz edilecek; ikinci aşamada nicel bulguları derinleştirmek için seçilen katılımcılarla yarı yapılandırılmış görüşmeler yapılacak ve nitel veriler tematik analizle çözümlenecektir.';
+    } else {
+      design = 'Nicel araştırma – ilişkisel tarama modeli';
+      q = [
+        (eff ? capTR(eff.y) + ' düzeyi katılımcılar arasında nasıldır?' : 'Katılımcılar arasında ' + k1 + ' düzeyi nasıldır?'),
+        eff ? eff.x + ' ile ' + eff.y + ' arasında anlamlı bir ilişki var mıdır?' : kws.length > 1 ? k1 + ' ile ' + k2 + ' arasında anlamlı bir ilişki var mıdır?' : '“' + topic + '” kapsamında incelenen değişkenler arasında anlamlı bir ilişki var mıdır?',
+        capTR(eff ? eff.y : k2) + ' düzeyi; cinsiyet, yaş' + (field === 'isletme' ? ', çalışma süresi' : field === 'saglik' ? ', mesleki deneyim' : ', bölüm/sınıf') + ' gibi değişkenlere göre anlamlı farklılık göstermekte midir?'
+      ];
+      if (eff) q.push(eff.x + ', ' + eff.y + ' düzeyini anlamlı biçimde yordamakta mıdır?');
+      hyp = eff ? 'H0: ' + eff.x + ' ile ' + eff.y + ' arasında anlamlı bir ilişki yoktur.\nH1: ' + eff.x + ' ile ' + eff.y + ' arasında anlamlı bir ilişki vardır.'
+        : 'H0: ' + (kws.length > 1 ? k1 + ' ile ' + k2 : '“' + topic + '” kapsamındaki değişkenler') + ' arasında anlamlı bir ilişki yoktur.\nH1: ' + (kws.length > 1 ? k1 + ' ile ' + k2 : '“' + topic + '” kapsamındaki değişkenler') + ' arasında anlamlı bir ilişki vardır.';
+      method = 'Araştırma, nicel araştırma yöntemlerinden ilişkisel tarama modelinde yürütülecektir. “' + topic + '” konusunda veriler, geçerliği ve güvenirliği kanıtlanmış ölçekler ya da araştırmacı tarafından hazırlanan anket ile toplanacak; veriler SPSS veya Jamovi programında betimsel istatistikler, normallik testleri ve uygun karşılaştırma/ilişki testleri (t-testi, ANOVA, korelasyon, regresyon vb.) ile analiz edilecektir.';
+    }
+
+    var problem = '“' + topic + '” konusu son yıllarda önem kazanmasına rağmen, ' + K + ' ile ilgili çalışmaların ' +
+      (field === 'saglik' ? 'Türkiye’deki sağlık çalışanları ve kurumları bağlamında' : field === 'isletme' ? 'özellikle Türkiye’deki işletmeler bağlamında' : field === 'fen' ? 'uygulama ve ölçüm koşulları açısından' : 'incelenen grup ve bağlam açısından') +
+      ' sınırlı olduğu görülmektedir. Bu araştırmanın problemi, “' + topic + '” konusunun yeterince açık biçimde ortaya konmamış olmasıdır.';
+    var purpose = isQual ? 'Bu araştırmanın amacı, katılımcıların “' + topic + '” konusundaki deneyim ve görüşlerini derinlemesine incelemektir.'
+      : isApplied ? 'Bu araştırmanın amacı, “' + topic + '” kapsamında mevcut durumu incelemek ve daha iyi sonuç veren bir tasarım, model ya da yöntem ortaya koymaktır.'
+      : 'Bu araştırmanın amacı, “' + topic + '” konusunu incelemek' + (eff ? '; ' + eff.x + ' ile ' + eff.y + ' arasındaki ilişkiyi belirlemektir.' : ' ve ilgili değişkenler arasındaki ilişkileri ortaya koymaktır.');
+
+    var dataWord = isQual ? 'görüşme' : isApplied ? 'deney / ölçüm / simülasyon' : isMixed ? 'anket ve görüşme' : 'anket / ölçek';
+    var sampleHint = isQual ? 'Bu konuda deneyimi olan 8–15 katılımcıyla derinlemesine görüşme (doygunluk noktasına kadar)' : isApplied ? 'Deney düzeneği, veri seti ya da test senaryoları' : '“Örneklem Büyüklüğü Hesaplayıcı” ile hesaplanan en az katılımcı sayısı';
+    var ethicsNote = (field === 'saglik') ? 'Hastane/kurum izni ve etik kurul onayı sağlık araştırmalarında zorunludur; süreci erken başlat.' : (isApplied && field === 'fen') ? 'İnsan katılımcı yoksa etik kurul gerekmeyebilir; laboratuvar güvenliği ve veri kaynak izinlerini kontrol et.' : 'İnsanlardan veri toplayacaksan etik kurul onayı gerekir; başvuruyu erken yap.';
+
+    var stages = [
+      { title: 'Konu Seçimi', goal: '“' + topic + '” konusunu netleştir ve danışmanınla kesinleştir.',
+        tasks: ['“' + topic + '” başlığını tek cümlede, araştırılabilir biçimde yaz', K + ' kavramlarını tanımlayarak konunun sınırlarını belirle', 'Google Scholar ve YÖK Tez’de benzer başlıkları arayıp konunun özgünlüğünü kontrol et', 'Danışmanla “' + topic + '” konusunu görüş ve kesinleştir'],
+        tip: 'Konu çok genişse ' + k2 + ' ya da belirli bir grup/yer ekleyerek daralt.', deliverable: 'Danışmanın onayladığı kesin tez başlığı.' },
+      { title: 'Literatür Taraması', goal: K + ' hakkında daha önce yapılmış çalışmaları bul ve özetle.',
+        tasks: ['Anahtar kelimeleri belirle: ' + kws.map(function (k) { return '“' + k + '”'; }).join(', '), 'Google Scholar, DergiPark ve YÖK Tez’de ' + kwJoin(kws, 2) + ' ile tarama yap', '“' + topic + '” ile doğrudan ilgili 20–40 kaynağı seç ve indir', 'Okuduğun her kaynak için “Karmaşık İşler → Literatür Özet Tablosu”na bir satır ekle', k1 + ' ile ilgili kuramsal açıklamaları ve önceki bulguları not al'],
+        tip: 'Türkçe kaynaklar için DergiPark ve YÖK Tez, yabancı kaynaklar için Google Scholar en iyi başlangıçtır.', deliverable: 'Doldurulmuş literatür özet tablosu ve kaynak listesi.' },
+      { title: 'Tez Önerisi', goal: '“' + topic + '” için neyi, neden ve nasıl araştıracağını yaz.',
+        tasks: ['“' + topic + '” için problem cümlesini yaz', 'Araştırma sorularını yaz: ' + q[0], isQual ? 'Nitel çalışmada hipotez yerine araştırma sorularını netleştir' : 'H0 ve H1 hipotezlerini yaz', 'Araştırmanın amacını ve önemini ' + k2 + ' açısından açıkla', 'Öneri formunu hazırlayıp danışmanına / enstitüye sun'],
+        tip: 'Bu sayfadaki “Bu Planı Tezime Uygula” düğmesi problem cümlesi, sorular ve hipotez taslaklarını senin için hazırlar.', deliverable: 'Onaylanmış tez önerisi.' },
+      { title: 'Yöntem / Metodoloji', goal: '“' + topic + '” konusunu ' + APPROACH_LABELS[approach === 'genel' ? 'nicel' : approach].split(' (')[0].toLocaleLowerCase('tr-TR') + ' yaklaşımla nasıl araştıracağını planla.',
+        tasks: ['Araştırma desenini belirle: ' + design, 'Evren ve örneklemi tanımla: ' + sampleHint, 'Veri toplama aracını hazırla (' + dataWord + ') – “Karmaşık İşler → Anket / Görüşme Taslağı” yardımcı olur', '“Yöntem & İstatistik Seçici” ile kullanacağın analizi önceden belirle', ethicsNote],
+        tip: 'Yöntem, araştırma sorularına göre seçilir. Emin değilsen “Karmaşık İşler” bölümündeki seçiciyi kullan.', deliverable: 'Yöntem planı, veri toplama aracı ve etik kurul başvurusu.' },
+      { title: 'Veri Toplama & Analiz', goal: '“' + topic + '” için verileri topla ve analiz et.',
+        tasks: [isApplied ? k1 + ' için deney/ölçüm ya da simülasyon verilerini topla' : 'Hazırladığın ' + dataWord + ' ile ' + k1 + ' konusunda verileri topla', 'Verileri düzenle, eksik ve hatalı kayıtları kontrol et', isQual ? 'Görüşmeleri yazıya dök ve ' + k2 + ' ile ilgili temaları çıkar' : isApplied ? 'Sonuçları ölçütlere göre hesapla ve mevcut yöntemlerle karşılaştır' : 'Verileri analiz et (' + (isMixed ? 'istatistiksel analiz + tematik analiz' : 'uygun istatistik testi') + ')', 'Bulguları araştırma sorularına göre tablo, şekil' + (isQual ? ' ve katılımcı alıntılarıyla' : 'larla') + ' sun'],
+        tip: 'Her tabloyu bir araştırma sorusunun altına yerleştir; böylece bulgular bölümü kendiliğinden düzenlenir.', deliverable: 'Analiz sonuçları ve bulgu tabloları.' },
+      { title: 'Yazım Süreci', goal: '“' + topic + '” tezinin bölümlerini sırayla yaz.',
+        tasks: ['Giriş: ' + k1 + ' konusunun neden önemli olduğunu ve problemi yaz', 'Literatür / kuramsal çerçeve: ' + K + ' kavramlarını ve ilgili araştırmaları yaz', 'Yöntem bölümünü yaz', 'Bulgular bölümünü araştırma sorularına göre yaz', 'Tartışma: bulgularını ' + k2 + ' ile ilgili önceki çalışmalarla karşılaştır', 'Sonuç, öneriler, Özet ve Abstract’ı hazırla'],
+        tip: 'En kolay bölümden başlayabilirsin; çoğu öğrenci önce Yöntem bölümünü yazar.', deliverable: 'Tüm bölümleri yazılmış tez taslağı.' },
+      { title: 'Biçimsel Kontrol', goal: 'Tezini okulunun kurallarına uygun hâle getir.',
+        tasks: ['Enstitü tez yazım kılavuzunu incele', 'Sayfa düzeni, yazı tipi, tablo/şekil başlıkları ve kaynakçayı kontrol et', '“' + topic + '” ile ilgili doğrudan alıntıları ve parafrazları kontrol et; “Parafraz Koçu”nu kullan', 'İntihal raporunu al ve eşleşmeleri düzelt', 'Danışman geri bildirimlerine göre düzelt'],
+        tip: 'Kaynak gösterilmemiş her bilgi benzerlik oranını yükseltir.', deliverable: 'Biçim kurallarına uygun, benzerlik oranı sınırın altında tez.' },
+      { title: 'Savunma Hazırlığı', goal: '“' + topic + '” tezini jüri önünde başarıyla savun.',
+        tasks: ['“' + topic + '” için 15–20 dakikalık savunma sunumu hazırla', 'Olası jüri sorularına hazırlan: “Neden ' + k1 + ' konusunu seçtin?”, “Örneklemin neden bu kadar?”, “Bulguların önceki çalışmalardan farkı ne?”', 'Sunum provası yap', 'Ciltleme ve teslim işlemlerini tamamla'],
+        tip: 'Jüri genellikle yöntem ve sınırlılıklar hakkında soru sorar; bu kısımları iyi bil.', deliverable: 'Savunma sunumu ve teslim edilmiş tez.' }
+    ];
+
+    var chapterTips = {
+      giris: '“' + topic + '” konusunun günümüzdeki önemini ' + kwJoin(kws, 2) + ' üzerinden anlat; ardından problem, amaç ve araştırma sorularını ver.',
+      literatur: K + ' kavramlarını ayrı alt başlıklarda tanımla ve “' + topic + '” ile ilgili önceki çalışmaları yöntem ve bulgularına göre grupla.',
+      yontem: 'Desen: ' + design + '. Veri toplama: ' + dataWord + '. Örneklem: ' + sampleHint + '.',
+      bulgular: 'Bulguları şu soruların sırasıyla sun: ' + q.map(function (x, i) { return (i + 1) + ') ' + x; }).join(' '),
+      tartisma: 'Bulgularını ' + k2 + ' alanındaki önceki çalışmalarla karşılaştır; benzer ve farklı sonuçların olası nedenlerini ' + k1 + ' bağlamında tartış.',
+      sonuc: '“' + topic + '” için ulaştığın cevapları özetle; uygulamaya ve gelecek araştırmalara yönelik öneriler sun.'
+    };
+
+    return {
+      topic: topic, keywords: kws, field: field, approach: approach, design: design,
+      problem: problem, purpose: purpose, questions: q, hypotheses: hyp, method: method,
+      stages: stages, chapterTips: chapterTips, query: searchQuery(kws),
+      createdAt: new Date().toISOString(), applied: false
+    };
+  }
+
+  var ENGINE_EXAMPLES = [
+    'Üniversite öğrencilerinde sosyal medya bağımlılığının akademik başarıya etkisi',
+    'Güneş enerjisi panellerinde verimlilik analizi',
+    'Hemşirelerde tükenmişlik sendromu'
+  ];
+
+  function renderEngineChips() {
+    var box = $('#topicEngineChips');
+    if (!box) return;
+    box.innerHTML = '<span class="chip-label">Denemek için örnek konu seç:</span>' + ENGINE_EXAMPLES.map(function (t, i) {
+      return '<button type="button" class="chip" data-engine-example="' + i + '">' + esc(t) + '</button>';
+    }).join('');
+  }
+
+  function renderPlan() {
+    ensurePlanState();
+    var box = $('#topicEngineResult');
+    if (!box) return;
+    var p = state.plan;
+    var inp = $('#topicEngineInput');
+    if (p && inp && !inp.value) inp.value = p.topic;
+    if (!p) { box.hidden = true; box.innerHTML = ''; return; }
+    var gq = 'https://scholar.google.com/scholar?q=' + encodeURIComponent(p.keywords.slice(0, 3).join(' '));
+    var dq = 'https://dergipark.org.tr/tr/search?q=' + encodeURIComponent(p.keywords.slice(0, 3).join(' ')) + '&section=articles';
+    var approachKey = p.approach === 'genel' ? 'nicel' : p.approach;
+    box.hidden = false;
+    box.innerHTML =
+      '<div class="te-result-head"><p class="eyebrow">Sana Özel Yol Haritası</p><h3>“' + esc(p.topic) + '”</h3>' +
+        '<div class="te-badges"><span class="te-badge gold"><strong>Alan:</strong> ' + esc(FIELD_LABELS[p.field] || 'Genel') + '</span>' +
+        '<span class="te-badge gold"><strong>Yaklaşım:</strong> ' + esc(APPROACH_LABELS[approachKey]) + '</span>' +
+        '<span class="te-badge"><strong>Önerilen desen:</strong> ' + esc(p.design) + '</span></div>' +
+        '<div class="te-keywords"><span class="te-kw-label">Konundan çıkarılan anahtar kelimeler:</span>' + p.keywords.map(function (k) { return '<span class="te-kw">' + esc(k) + '</span>'; }).join('') + '</div>' +
+        '<p class="fine-print">Alan ve yaklaşım tahmini, konundaki kelimelere bakılarak yapılır. Danışmanın farklı bir yöntem önerirse onun önerisi geçerlidir.</p>' +
+      '</div>' +
+      '<div class="te-block"><h4>Kaynak Aramaya Hemen Başla</h4><div class="te-search-grid">' +
+        '<div class="te-search"><strong>Google Scholar</strong><small>Türkçe ve yabancı makale, kitap ve tezler.</small><a class="btn btn-outline btn-sm" href="' + esc(gq) + '" target="_blank" rel="noopener noreferrer">Google Scholar’da Ara ↗</a></div>' +
+        '<div class="te-search"><strong>DergiPark</strong><small>Türkiye’deki akademik dergilerde yayımlanan makaleler.</small><a class="btn btn-outline btn-sm" href="' + esc(dq) + '" target="_blank" rel="noopener noreferrer">DergiPark’ta Ara ↗</a></div>' +
+        '<div class="te-search"><strong>YÖK Ulusal Tez Merkezi</strong><small>Arama kutusuna bu sorguyu yapıştır:</small><span class="te-query" id="teYokQuery">' + esc(p.query) + '</span><div class="cx-actions" style="margin-top:0;display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="btn btn-outline btn-sm" data-copy-yok>Sorguyu Kopyala</button><a class="btn btn-ghost btn-sm" href="https://tez.yok.gov.tr/UlusalTezMerkezi/" target="_blank" rel="noopener noreferrer">YÖK Tez’i Aç ↗</a></div></div>' +
+      '</div></div>' +
+      '<ol class="te-stages">' + p.stages.map(function (st, i) {
+        return '<li class="te-stage"><span class="te-stage-num">' + (i + 1) + '</span><div><h4>' + esc(st.title) + '</h4><p class="te-stage-goal">' + esc(st.goal) + '</p>' +
+          '<ul>' + st.tasks.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>' +
+          '<p class="te-tip"><strong>İpucu:</strong> ' + esc(st.tip) + '</p><p class="te-deliver"><strong>Bu adımın sonunda elinde olacak:</strong> ' + esc(st.deliverable) + '</p></div></li>';
+      }).join('') + '</ol>' +
+      '<div class="te-plan-grid">' +
+        '<div class="te-plan-item wide"><h4>Problem Cümlesi (taslak)</h4><p>' + esc(p.problem) + '</p></div>' +
+        '<div class="te-plan-item"><h4>Araştırma Soruları</h4><ol>' + p.questions.map(function (q) { return '<li>' + esc(q) + '</li>'; }).join('') + '</ol></div>' +
+        '<div class="te-plan-item"><h4>Hipotezler</h4><p>' + esc(p.hypotheses) + '</p></div>' +
+        '<div class="te-plan-item wide"><h4>Önerilen Yöntem</h4><p>' + esc(p.method) + '</p></div>' +
+      '</div>' +
+      '<div class="te-actions"><button type="button" class="btn btn-primary" id="applyPlanBtn">' + (p.applied ? 'Planı Yeniden Uygula' : 'Bu Planı Tezime Uygula') + '</button>' +
+        '<button type="button" class="btn btn-outline" data-goto="complex">Karmaşık İşler Yardımcısına Git →</button>' +
+        (p.applied ? '<span class="te-applied">✓ Bu plan tezine uygulandı</span>' : '<span class="fine-print">Uygula: yol haritanı, problem cümleni, sorularını, hipotezlerini ve yöntemini bu plana göre doldurur.</span>') + '</div>';
+  }
+
+  function generatePlanFromInput(topic, opts) {
+    opts = opts || {};
+    topic = String(topic || '').trim();
+    if (topic.length < 6 || tokenizeTR(topic).length < 2) { toast('Lütfen tez konunu birkaç kelimeyle yaz. Örn. “Hemşirelerde tükenmişlik sendromu”.', 'error'); return null; }
+    ensurePlanState();
+    var prevApplied = state.plan && state.plan.applied && state.plan.topic === topicCore(topic);
+    state.plan = buildPlan(topic);
+    if (prevApplied) state.plan.applied = true;
+    saveState();
+    renderPlan();
+    renderComplexTopicNote();
+    if (!opts.silent) toast('“' + state.plan.topic + '” için sana özel yol haritan hazır!', 'success');
+    return state.plan;
+  }
+
+  function roadmapHasProgress() { return roadmapStats().done > 0; }
+
+  function applyPlan() {
+    ensurePlanState();
+    var p = state.plan;
+    if (!p) return;
+    var designHasText = ['problem', 'questions', 'hypotheses', 'method', 'purpose'].some(function (k) { return (state.design[k] || '').trim(); });
+    var needsConfirm = roadmapHasProgress() || designHasText || (state.meta.title.trim() && state.meta.title.trim() !== p.topic);
+    var go = function () {
+      state.meta.title = p.topic;
+      state.roadmap = p.stages.map(function (st) {
+        return { id: uid(), title: st.title, tasks: st.tasks.map(function (t) { return { id: uid(), text: t, done: false }; }) };
+      });
+      state.design.problem = p.problem;
+      if (!(state.design.purpose || '').trim()) state.design.purpose = p.purpose;
+      state.design.questions = p.questions.map(function (q, i) { return (i + 1) + '. ' + q; }).join('\n');
+      state.design.hypotheses = p.hypotheses;
+      state.design.method = p.method;
+      if (!state.design.keywordsTr.length) state.design.keywordsTr = p.keywords.slice(0, 5);
+      var tplKey = p.field === 'fen' ? 'fen' : p.field === 'saglik' ? 'saglik' : (p.field === 'sosyal' || p.field === 'isletme') ? 'sosyal' : 'genel';
+      if (!state.chapters.length) {
+        state.chapters = TEMPLATES[tplKey].chapters.map(function (c) { return { id: uid(), title: c[0], target: c[1], content: '' }; });
+        state.activeChapterId = state.chapters[0].id;
+      }
+      ensureBeginnerState();
+      state.onboarding.done = true;
+      if (!state.onboarding.field) state.onboarding.field = tplKey;
+      p.applied = true;
+      openStages = {};
+      saveState();
+      renderAll();
+      renderPlan();
+      renderComplexTopicNote();
+      toast('Plan tezine uygulandı: yol haritan, problem cümlen, araştırma soruların, hipotezlerin ve yöntemin güncellendi.', 'success');
+      var rm = $('#roadmap');
+      if (rm) rm.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+    if (needsConfirm) {
+      confirmDialog({ title: 'Bu planı tezine uygula', message: 'Yol haritandaki görevler bu konuya özel yeni görevlerle değiştirilecek (işaretlerin sıfırlanır). Problem cümlesi, araştırma soruları, hipotezler ve yöntem alanları yeni taslaklarla güncellenecek. Devam edilsin mi?', confirmText: 'Uygula' }).then(function (ok) { if (ok) go(); });
+    } else go();
+  }
+
+  function chapterTipFor(ch) {
+    ensurePlanState();
+    var p = state.plan;
+    if (!p || !p.applied || !ch) return '';
+    var t = ch.title, tips = p.chapterTips || {};
+    if (/kaynak|ekler|^ek/i.test(t)) return '';
+    if (/giri[şs]|problem/i.test(t)) return tips.giris;
+    if (/literat|kuramsal|genel bilgi|ilgili ara|kaynak tarama|kavramsal/i.test(t)) return tips.literatur;
+    if (/y[öo]ntem|materyal|gere[çc]/i.test(t)) return tips.yontem;
+    if (/bulgu/i.test(t)) return tips.bulgular;
+    if (/tart[ıi][şs]ma/i.test(t)) return tips.tartisma;
+    if (/sonu[çc]|[öo]neri/i.test(t)) return tips.sonuc;
+    return '';
+  }
+
+  function renderCoachTopic() {
+    var list = $('#coachList');
+    if (!list) return;
+    var d = $('#coachTopicTip');
+    if (!d) return;
+    var tip = chapterTipFor(getActiveChapter());
+    d.hidden = !tip;
+    d.innerHTML = tip ? '<strong>Konuna özel öneri:</strong> ' + esc(tip) : '';
+  }
+
+  /* =========================================================
+     Tezname — Karmaşık İşler Yardımcısı
+     ========================================================= */
+
+  function currentTopicText() {
+    ensurePlanState();
+    if (state.plan && state.plan.topic) return state.plan.topic;
+    return (state.meta.title || '').trim();
+  }
+
+  function renderComplexTopicNote() {
+    var el = $('#cxTopicNote');
+    if (!el) return;
+    var t = currentTopicText();
+    el.innerHTML = t ? 'Şu anki tez konun: <strong>“' + esc(t) + '”</strong>. Araçlar bu konuyu kullanır.' : 'Henüz bir tez konun yok. <button type="button" class="btn btn-outline btn-xs" data-goto-engine>Konunu yaz, yol haritanı çıkar</button>';
+    var sv = $('#svTopic');
+    if (sv && !sv.value && t) sv.value = t;
+  }
+
+  var CX_TABS = ['method', 'sample', 'matrix', 'survey', 'para'];
+  function showCxTab(tab) {
+    if (CX_TABS.indexOf(tab) < 0) tab = 'method';
+    ensurePlanState();
+    state.cxTab = tab;
+    $$('#cxTabs .cx-tab').forEach(function (b) {
+      var on = b.getAttribute('data-cx-tab') === tab;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-selected', String(on));
+    });
+    CX_TABS.forEach(function (k) { var p = $('#cx-' + k); if (p) p.hidden = k !== tab; });
+    saveSoon();
+  }
+
+  /* ---------- 1. Yöntem & İstatistik Seçici ---------- */
+  var MS_QUESTIONS = [
+    { key: 'data', q: 'Elindeki ya da toplayacağın bilgi ne tür?', opts: [
+      ['survey', 'Sayısal veri / anket', 'Puanlar, ölçekler, anket cevapları, ölçüm sonuçları'],
+      ['text', 'Görüşme / metin', 'İnsanların anlattıkları, yazılı belgeler, gözlem notları'],
+      ['experiment', 'Deney / ölçüm', 'Laboratuvar, cihaz, simülasyon ya da test sonuçları']
+    ] },
+    { key: 'goal', q: 'Ne öğrenmek istiyorsun?', opts: [
+      ['two', 'İki grubu karşılaştırmak', 'Örn. kadınlar ile erkekler, deney grubu ile kontrol grubu'],
+      ['multi', '3 veya daha fazla grubu karşılaştırmak', 'Örn. 1., 2., 3. ve 4. sınıf öğrencileri'],
+      ['relation', 'İlişkiye / etkiye bakmak', 'Örn. X arttıkça Y artıyor mu? X, Y’yi etkiliyor mu?'],
+      ['experience', 'Deneyimleri / görüşleri anlamak', 'Örn. öğretmenler bu süreci nasıl yaşıyor?']
+    ] },
+    { key: 'dist', q: 'Sayısal verilerin normal dağılıyor mu?', opts: [
+      ['normal', 'Evet, normal dağılıyor', 'Normallik testi (Shapiro-Wilk vb.) uygun çıktı'],
+      ['nonnormal', 'Hayır, normal dağılmıyor', 'Normallik testi uygun çıkmadı'],
+      ['unknown', 'Emin değilim', 'Henüz test etmedim ya da bilmiyorum']
+    ] }
+  ];
+  var msAnswers = { data: '', goal: '', dist: '' };
+
+  function renderMsQuestions() {
+    var box = $('#msQuestions');
+    if (!box) return;
+    box.innerHTML = MS_QUESTIONS.map(function (Q, i) {
+      return '<fieldset class="cx-q"><legend><b class="q-num">' + (i + 1) + '</b>' + esc(Q.q) + '</legend><div class="cx-options">' +
+        Q.opts.map(function (o) {
+          return '<label class="cx-opt"><input type="radio" name="ms-' + Q.key + '" value="' + o[0] + '"' + (msAnswers[Q.key] === o[0] ? ' checked' : '') + '><span><strong>' + esc(o[1]) + '</strong><small>' + esc(o[2]) + '</small></span></label>';
+        }).join('') + '</div>' + (Q.key === 'dist' ? '<small class="hint">Görüşme/metin verisi seçtiysen bu soruyu “Emin değilim” bırakabilirsin.</small>' : '') + '</fieldset>';
+    }).join('');
+  }
+
+  function methodRecommendation(a) {
+    var topic = currentTopicText();
+    var T = topic ? '“' + topic + '” konulu bu araştırmada ' : 'Bu araştırmada ';
+    var r = { design: '', test: '', software: '', why: '', paragraph: '', qualitative: false };
+    if (a.data === 'text' || a.goal === 'experience') {
+      r.qualitative = true;
+      r.design = a.data === 'text' ? 'Nitel araştırma – olgubilim (fenomenoloji) veya durum çalışması' : 'Karma yöntem (sayısal veri + görüşme) ya da nitel araştırma';
+      r.test = a.goal === 'experience' || a.data === 'text' ? 'Tematik Analiz veya İçerik Analizi' : 'Betimsel istatistikler + Tematik Analiz';
+      r.software = 'MAXQDA, NVivo veya elle kodlama (Word/Excel); sayılar için SPSS / Jamovi';
+      r.why = 'Görüşme ve metin verileri sayı değil, anlam taşır. Bu yüzden cevaplar kodlanır, benzer kodlar temalar altında toplanır ve temalar katılımcı alıntılarıyla desteklenir.';
+      r.paragraph = T + 'nitel araştırma yöntemi kullanılmıştır. Katılımcılarla yarı yapılandırılmış görüşmeler yapılmış, görüşmeler katılımcıların izniyle kaydedilerek yazıya dökülmüştür. Elde edilen veriler ' + (r.test.indexOf('İçerik') >= 0 ? 'içerik analizi' : 'tematik analiz') + ' ile çözümlenmiş; kodlar, kategoriler ve temalar oluşturulmuş, bulgular katılımcıların doğrudan alıntılarıyla desteklenmiştir. Araştırmanın inandırıcılığını artırmak için uzman görüşü alınmış ve katılımcı teyidi yapılmıştır.';
+      if (a.data !== 'text' && a.goal !== 'experience') {
+        r.paragraph = T + 'karma yöntem kullanılmıştır. Nicel veriler anket/ölçek yoluyla toplanarak istatistiksel olarak analiz edilmiş; nitel veriler ise yarı yapılandırılmış görüşmelerle toplanarak tematik analiz ile çözümlenmiştir. İki veri türünden elde edilen bulgular birlikte yorumlanmıştır.';
+      }
+      return r;
+    }
+    var normal = a.dist === 'normal';
+    var unsure = a.dist === 'unknown';
+    var note = unsure ? ' Dağılımın normal olup olmadığını bilmiyorsan önce normallik testini (Shapiro-Wilk) yap; normal çıkarsa ilk testi, çıkmazsa parantez içindeki alternatifi kullan.' : '';
+    if (a.goal === 'two') {
+      r.design = a.data === 'experiment' ? 'Nicel araştırma – deneysel / yarı deneysel desen' : 'Nicel araştırma – karşılaştırma (nedensel karşılaştırma) deseni';
+      r.test = normal ? 'Bağımsız Örneklem t-Testi' : a.dist === 'nonnormal' ? 'Mann-Whitney U Testi' : 'Bağımsız Örneklem t-Testi (normal değilse Mann-Whitney U)';
+      r.why = 'İki ayrı grubun ortalamaları/puanları karşılaştırılıyor. Veriler normal dağılıyorsa parametrik t-testi, dağılmıyorsa parametrik olmayan Mann-Whitney U testi kullanılır.' + (a.data === 'experiment' ? ' Aynı kişilerin deney öncesi ve sonrası ölçümleri karşılaştırılıyorsa bunun yerine Bağımlı Örneklem t-Testi (veya Wilcoxon) kullanılır.' : '') + note;
+      r.paragraph = T + 'nicel araştırma yöntemi ve ' + (a.data === 'experiment' ? 'deneysel desen' : 'karşılaştırmalı tarama deseni') + ' kullanılmıştır. İki grubun puanları arasındaki farkı incelemek için ' + (normal ? 'verilerin normal dağılım göstermesi nedeniyle Bağımsız Örneklem t-Testi' : a.dist === 'nonnormal' ? 'verilerin normal dağılım göstermemesi nedeniyle Mann-Whitney U testi' : 'normallik testi sonuçlarına göre Bağımsız Örneklem t-Testi veya Mann-Whitney U testi') + ' uygulanmıştır. Analizler ' + 'SPSS / Jamovi programında yapılmış ve anlamlılık düzeyi p < ,05 olarak kabul edilmiştir.';
+    } else if (a.goal === 'multi') {
+      r.design = 'Nicel araştırma – karşılaştırma deseni';
+      r.test = normal ? 'Tek Yönlü ANOVA (fark çıkarsa Tukey gibi post-hoc testi)' : a.dist === 'nonnormal' ? 'Kruskal-Wallis H Testi' : 'Tek Yönlü ANOVA (normal değilse Kruskal-Wallis H)';
+      r.why = 'Üç veya daha fazla grubun puanları karşılaştırılıyor. Normal dağılımda Tek Yönlü ANOVA, normal olmayan dağılımda Kruskal-Wallis H testi kullanılır. Fark bulunursa hangi gruplar arasında olduğunu görmek için ikili karşılaştırmalar yapılır.' + note;
+      r.paragraph = T + 'nicel araştırma yöntemi kullanılmıştır. Üç veya daha fazla grubun puanları arasındaki farkı belirlemek amacıyla ' + (normal ? 'verilerin normal dağılım göstermesi nedeniyle Tek Yönlü Varyans Analizi (ANOVA)' : a.dist === 'nonnormal' ? 'verilerin normal dağılım göstermemesi nedeniyle Kruskal-Wallis H testi' : 'normallik testi sonuçlarına göre Tek Yönlü Varyans Analizi (ANOVA) veya Kruskal-Wallis H testi') + ' uygulanmıştır. Anlamlı fark bulunması durumunda farkın hangi gruplardan kaynaklandığını belirlemek için çoklu karşılaştırma testleri yapılmıştır. Analizler SPSS / Jamovi programında gerçekleştirilmiş ve anlamlılık düzeyi p < ,05 olarak kabul edilmiştir.';
+    } else {
+      r.design = a.data === 'experiment' ? 'Nicel araştırma – deneysel desen (değişkenler arası ilişki/etki)' : 'Nicel araştırma – ilişkisel tarama modeli';
+      r.test = normal ? 'Pearson Korelasyon ve/veya Çoklu Doğrusal Regresyon' : a.dist === 'nonnormal' ? 'Spearman Sıra Korelasyonu' : 'Pearson Korelasyon / Çoklu Regresyon (normal değilse Spearman)';
+      r.why = 'İki ya da daha fazla değişken arasında ilişki veya etki olup olmadığı inceleniyor. Normal dağılımda Pearson korelasyonu ve regresyon, normal olmayan dağılımda Spearman korelasyonu kullanılır. Birden fazla değişkenin etkisine bakıyorsan Çoklu Regresyon uygundur.' + note;
+      r.paragraph = T + 'nicel araştırma yöntemlerinden ilişkisel tarama modeli kullanılmıştır. Değişkenler arasındaki ilişkiyi belirlemek amacıyla ' + (normal ? 'verilerin normal dağılım göstermesi nedeniyle Pearson Momentler Çarpımı Korelasyon analizi' : a.dist === 'nonnormal' ? 'verilerin normal dağılım göstermemesi nedeniyle Spearman Sıra Farkları Korelasyon analizi' : 'normallik testi sonuçlarına göre Pearson veya Spearman korelasyon analizi') + ' yapılmış; değişkenlerin birbirini yordama düzeyini incelemek için regresyon analizi uygulanmıştır. Analizler SPSS / Jamovi programında gerçekleştirilmiş ve anlamlılık düzeyi p < ,05 olarak kabul edilmiştir.';
+    }
+    r.software = 'SPSS veya Jamovi (Jamovi ücretsizdir ve yeni başlayanlar için daha kolaydır)';
+    return r;
+  }
+  var msLastParagraph = '';
+
+  function runMethodSelector() {
+    if (!msAnswers.data || !msAnswers.goal) { toast('Lütfen ilk iki soruyu cevapla.', 'error'); return; }
+    if (!msAnswers.dist) msAnswers.dist = 'unknown';
+    var r = methodRecommendation(msAnswers);
+    msLastParagraph = r.paragraph;
+    var out = $('#msOutput');
+    out.hidden = false;
+    out.innerHTML = '<div class="cx-result-grid">' +
+      '<div class="cx-result"><small>Önerilen araştırma deseni</small><strong>' + esc(r.design) + '</strong></div>' +
+      '<div class="cx-result"><small>Kullanılacak analiz</small><strong>' + esc(r.test) + '</strong></div>' +
+      '<div class="cx-result"><small>Hangi programla?</small><strong>' + esc(r.software) + '</strong></div></div>' +
+      '<p class="cx-why"><strong>Neden bu öneri?</strong> ' + esc(r.why) + '</p>' +
+      '<h3>Yöntem Bölümüne Yapıştırılacak Hazır Paragraf</h3><div class="cx-text" id="msParagraph">' + esc(r.paragraph) + '</div>' +
+      '<div class="form-actions cx-actions"><button type="button" class="btn btn-outline btn-sm" data-ms-copy>Paragrafı Kopyala</button><button type="button" class="btn btn-primary btn-sm" data-ms-insert>Yöntem Bölümüne Ekle</button></div>' +
+      '<p class="fine-print">Bu öneri genel bir başlangıç rehberidir. Analiz seçimini danışmanınla teyit et.</p>';
+  }
+
+  function insertMethodParagraph() {
+    if (!msLastParagraph) return;
+    syncEditorToState();
+    var ch = state.chapters.find(function (c) { return /y[öo]ntem|materyal|gere[çc]/i.test(c.title); });
+    if (!ch) {
+      if (!state.chapters.length) {
+        toast('Önce “Bölüm Bölüm Yaz” sayfasında bölüm listeni oluştur. Paragraf panoya kopyalandı.', 'error');
+      } else {
+        toast('Yöntem adlı bir bölüm bulunamadı. Paragraf panoya kopyalandı; istediğin bölüme yapıştırabilirsin.', 'error');
+      }
+      copyText(msLastParagraph).catch(function () {});
+      return;
+    }
+    ch.content = (ch.content || '') + '<h2>Verilerin Analizi</h2><p>' + esc(msLastParagraph) + '</p>';
+    state.activeChapterId = ch.id;
+    saveState();
+    renderAll();
+    showView('writing');
+    renderEditor(true);
+    toast('Paragraf “' + ch.title + '” bölümünün sonuna eklendi.', 'success');
+  }
+
+  /* ---------- 2. Örneklem Büyüklüğü ---------- */
+  function computeSample(N, conf, errPct, unknown) {
+    var Z = { 90: 1.645, 95: 1.96, 99: 2.576 }[conf] || 1.96;
+    var e = errPct / 100, p = 0.5;
+    var n0 = (Z * Z * p * (1 - p)) / (e * e);
+    var n = unknown ? n0 : n0 / (1 + (n0 - 1) / N);
+    var min = Math.ceil(n - 1e-9);
+    if (!unknown) min = Math.min(min, N);
+    return { Z: Z, n0: n0, n: n, min: min, reserve: Math.ceil(min * 1.15 - 1e-9) };
+  }
+  var ssLastText = '';
+
+  function runSample(e) {
+    if (e) e.preventDefault();
+    var unknown = $('#ssUnknown').checked;
+    var N = parseInt($('#ssN').value, 10);
+    var conf = parseInt($('#ssConf').value, 10);
+    var err = parseInt($('#ssErr').value, 10);
+    if (!unknown && (!N || N < 1)) { toast('Evren büyüklüğünü yaz ya da “Bilinmiyor / Çok büyük” kutusunu işaretle.', 'error'); return; }
+    var r = computeSample(N, conf, err, unknown);
+    var evren = unknown ? 'evren büyüklüğü bilinmediği için' : fmt(N) + ' kişilik evren için';
+    ssLastText = 'Araştırmanın örneklem büyüklüğü, Cochran (1977) tarafından önerilen örneklem hesaplama formülü' + (unknown ? '' : ' ve sonlu evren düzeltmesi') + ' kullanılarak belirlenmiştir. Hesaplamada güven düzeyi %' + conf + ' (Z = ' + String(r.Z).replace('.', ',') + '), hata payı %' + err + ' ve p = 0,5 olarak alınmıştır. Buna göre ' + evren + ' ulaşılması gereken en az örneklem büyüklüğü ' + fmt(r.min) + ' olarak hesaplanmıştır. Olası veri kayıpları göz önünde bulundurularak yaklaşık %15 yedek payıyla ' + fmt(r.reserve) + ' kişiye ulaşılması hedeflenmiştir.';
+    var out = $('#ssOutput');
+    out.hidden = false;
+    out.innerHTML = '<div class="ss-big"><div class="ss-number"><small>En az ulaşman gereken kişi sayısı</small><strong id="ssMin">' + fmt(r.min) + '</strong></div>' +
+      '<div class="ss-number alt"><small>+%15 yedek / kayıp payı ile hedefle</small><strong>' + fmt(r.reserve) + '</strong></div></div>' +
+      '<p class="cx-why">Hesap: n₀ = Z² × p × (1 − p) / e² = ' + r.n0.toFixed(2).replace('.', ',') + (unknown ? '' : '; n = n₀ / (1 + (n₀ − 1) / N) = ' + r.n.toFixed(2).replace('.', ',')) + '. Sonuç yukarı yuvarlanır. Anketlerin bir kısmı eksik ya da hatalı dönebileceği için hesaplanan sayıdan biraz fazlasına ulaşmak güvenlidir.</p>' +
+      '<h3>Yöntem Bölümüne Yazılacak Açıklama</h3><div class="cx-text" id="ssText">' + esc(ssLastText) + '</div>' +
+      '<div class="form-actions cx-actions"><button type="button" class="btn btn-outline btn-sm" data-ss-copy>Açıklamayı Kopyala</button></div>' +
+      '<p class="fine-print">Bu hesap anket/ölçek çalışmalarında oran tahmini için uygundur. Nitel görüşmelerde sayı değil “doygunluk” esas alınır; deneysel çalışmalarda güç analizi gerekebilir.</p>';
+  }
+
+  /* ---------- 3. Literatür Özet Tablosu ---------- */
+  var LIT_COLS = [['author', 'Yazar & Yıl'], ['aim', 'Konu / Amaç'], ['method', 'Yöntem / Örneklem'], ['finding', 'Temel Bulgu'], ['contribution', 'Benim Tezime Katkısı']];
+  function emptyLitRow() { return { id: uid(), author: '', aim: '', method: '', finding: '', contribution: '', example: false }; }
+  function exampleLitRow(topic) {
+    var t = topic || 'uzaktan eğitim ve akademik öz-yeterlik';
+    return { id: uid(), author: 'Yılmaz (2021)', aim: '“' + t + '” konusunda değişkenler arasındaki ilişkiyi belirlemek', method: 'İlişkisel tarama; 320 üniversite öğrencisi, anket', finding: 'Değişkenler arasında pozitif ve anlamlı ilişki bulunmuştur.', contribution: 'Araştırma sorularımı ve ölçek seçimimi destekliyor; tartışma bölümünde karşılaştıracağım.', example: true };
+  }
+  function ensureLitMatrix() {
+    ensurePlanState();
+    if (!Array.isArray(state.litMatrix)) state.litMatrix = [exampleLitRow(currentTopicText())];
+  }
+  function renderLitMatrix() {
+    var body = $('#litBody');
+    if (!body) return;
+    ensureLitMatrix();
+    var rows = state.litMatrix;
+    $('#litCount').textContent = rows.filter(function (r) { return !r.example && LIT_COLS.some(function (c) { return (r[c[0]] || '').trim(); }); }).length + ' kaynak';
+    body.innerHTML = rows.length ? rows.map(function (r) {
+      return '<tr data-lit-id="' + esc(r.id) + '"' + (r.example ? ' class="example"' : '') + '>' + LIT_COLS.map(function (c) {
+        return '<td><textarea data-lit-col="' + c[0] + '" aria-label="' + esc(c[1]) + '" placeholder="' + esc(c[1]) + (r.example ? ' (örnek satır)' : '') + '">' + esc(r[c[0]]) + '</textarea></td>';
+      }).join('') + '<td><button type="button" class="icon-action danger" data-lit-del="' + esc(r.id) + '" aria-label="Satırı sil" title="Satırı sil">' + ICON_TRASH + '</button></td></tr>';
+    }).join('') : '<tr><td colspan="6" class="empty-note">Henüz satır yok. “+ Satır Ekle” ile başla.</td></tr>';
+  }
+  function litSynthesis() {
+    ensureLitMatrix();
+    var rows = state.litMatrix.filter(function (r) { return LIT_COLS.some(function (c) { return (r[c[0]] || '').trim(); }); });
+    if (!rows.length) return '';
+    var topic = currentTopicText();
+    var L = [];
+    L.push('# İlgili Araştırmalar' + (topic ? ': ' + topic : ''));
+    L.push('');
+    L.push((topic ? '“' + topic + '” konusunda ' : '') + 'incelenen ' + rows.length + ' çalışma aşağıda yazar, amaç, yöntem ve bulguları açısından özetlenmiştir.');
+    L.push('');
+    rows.forEach(function (r, i) {
+      var a = (r.author || '').trim() || ('Kaynak ' + (i + 1));
+      var s = '**' + a + '**, ' + ((r.aim || '').trim() ? (r.aim || '').trim().replace(/[.]$/, '') + ' amacıyla bir çalışma yürütmüştür.' : 'konuyla ilgili bir çalışma yürütmüştür.');
+      if ((r.method || '').trim()) s += ' Araştırmada ' + r.method.trim().replace(/[.]$/, '') + ' kullanılmıştır.';
+      if ((r.finding || '').trim()) s += ' Çalışmanın sonucunda ' + lowerFirst(r.finding.trim().replace(/[.]$/, '')) + ' bulgusuna ulaşılmıştır.';
+      if ((r.contribution || '').trim()) s += ' Bu çalışma, bu tez açısından şu katkıyı sağlamaktadır: ' + lowerFirst(r.contribution.trim().replace(/[.]$/, '')) + '.';
+      L.push((i + 1) + '. ' + s);
+    });
+    L.push('');
+    L.push('## Özet Tablo');
+    L.push('');
+    L.push('| ' + LIT_COLS.map(function (c) { return c[1]; }).join(' | ') + ' |');
+    L.push('| ' + LIT_COLS.map(function () { return '---'; }).join(' | ') + ' |');
+    rows.forEach(function (r) { L.push('| ' + LIT_COLS.map(function (c) { return (r[c[0]] || '').trim().replace(/\|/g, '/').replace(/\n+/g, ' '); }).join(' | ') + ' |'); });
+    L.push('');
+    L.push('Genel olarak incelenen çalışmalar değerlendirildiğinde, ' + (topic ? '“' + topic + '” konusunda ' : '') + 'bulguların [benzerlikleri / farklılıkları] dikkat çekmektedir. Bu tez, [literatürdeki hangi boşluğu] ele alması bakımından önceki çalışmalardan ayrılmaktadır.');
+    return L.join('\n');
+  }
+  function lowerFirst(s) { return s ? s.charAt(0).toLocaleLowerCase('tr-TR') + s.slice(1) : s; }
+  var litLastText = '';
+
+  function exportLitToChapter() {
+    var text = litSynthesis();
+    if (!text) { toast('Önce tabloya en az bir kaynak yaz.', 'error'); return; }
+    litLastText = text;
+    syncEditorToState();
+    var ch = state.chapters.find(function (c) { return /literat|kuramsal|genel bilgi|ilgili ara|kaynak tarama|kavramsal/i.test(c.title); });
+    var out = $('#litOutput');
+    out.hidden = false;
+    if (!ch) {
+      out.innerHTML = '<h3>Literatür Özeti (Markdown)</h3><div class="cx-text">' + esc(text) + '</div><p class="fine-print">Literatür adlı bir bölüm bulunamadığı için metin aşağıda gösterildi. “Bölüm Bölüm Yaz” sayfasında bölüm listeni oluşturduktan sonra tekrar deneyebilir ya da metni kopyalayabilirsin.</p>';
+      return;
+    }
+    var html = '<h2>İlgili Araştırmalar</h2>' + text.split('\n').filter(function (l) { return /^\d+\. /.test(l); }).map(function (l) {
+      return '<p>' + esc(l.replace(/^\d+\. /, '')).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>') + '</p>';
+    }).join('');
+    var rows = state.litMatrix.filter(function (r) { return LIT_COLS.some(function (c) { return (r[c[0]] || '').trim(); }); });
+    html += '<p><strong>Özet tablo:</strong></p><ul>' + rows.map(function (r) { return '<li>' + esc(LIT_COLS.map(function (c) { return (r[c[0]] || '').trim(); }).filter(Boolean).join(' — ')) + '</li>'; }).join('') + '</ul>';
+    ch.content = (ch.content || '') + html;
+    saveState();
+    renderWriting();
+    out.innerHTML = '<h3>Literatür Özeti (Markdown)</h3><div class="cx-text">' + esc(text) + '</div><div class="form-actions cx-actions"><button type="button" class="btn btn-outline btn-sm" data-goto="writing">Literatür bölümüne git →</button></div>';
+    toast('Literatür özeti “' + ch.title + '” bölümünün sonuna eklendi.', 'success');
+  }
+
+  /* ---------- 4. Anket / Görüşme Taslağı ---------- */
+  var svLastText = '';
+  function consentText(topic, kind) {
+    return 'GÖNÜLLÜ KATILIM VE AYDINLATILMIŞ ONAM METNİ\n\nDeğerli katılımcı,\n\nBu ' + (kind === 'interview' ? 'görüşme' : 'anket') + ', ' + (topic ? '“' + topic + '” konulu ' : '') + 'bir tez çalışması kapsamında yapılmaktadır. Araştırmanın amacı, bu konuya ilişkin bilgi toplamaktır. ' +
+      (kind === 'interview' ? 'Görüşme yaklaşık 30–45 dakika sürecektir ve izninizle ses kaydı alınabilir.' : 'Anketi doldurmak yaklaşık 10–15 dakika sürmektedir.') + '\n\n' +
+      '• Katılım tamamen gönüllüdür. İstediğiniz anda, hiçbir gerekçe göstermeden ve herhangi bir olumsuz sonuçla karşılaşmadan araştırmadan ayrılabilirsiniz.\n' +
+      '• Adınız, soyadınız gibi kimliğinizi belli eden bilgiler istenmemektedir / paylaşılmayacaktır. Veriler yalnızca bilimsel amaçla kullanılacak ve gizli tutulacaktır.\n' +
+      '• Soruların doğru ya da yanlış cevabı yoktur; içtenlikle cevap vermeniz araştırma için çok değerlidir.\n' +
+      '• Sorularınız için araştırmacıyla iletişime geçebilirsiniz: [Ad Soyad, e-posta]\n\n' +
+      'Yukarıdaki bilgileri okudum ve anladım. Araştırmaya gönüllü olarak katılmayı kabul ediyorum.\n\n☐ Kabul ediyorum';
+  }
+  function buildSurveyDraft(topic, kind) {
+    var kws = extractKeywords(topic);
+    var k1 = kws[0] || topic, k2 = kws[1] || k1, k3 = kws[2] || k2;
+    var field = detectField(topic);
+    var demo = ['Yaşınız:', 'Cinsiyetiniz: ☐ Kadın ☐ Erkek ☐ Belirtmek istemiyorum'];
+    if (field === 'saglik') demo.push('Mesleğiniz / göreviniz:', 'Mesleki deneyim süreniz: ☐ 0–5 yıl ☐ 6–10 yıl ☐ 11 yıl ve üzeri', 'Çalıştığınız birim:');
+    else if (field === 'isletme') demo.push('Eğitim durumunuz:', 'Çalıştığınız sektör / işletme büyüklüğü:', 'Toplam çalışma süreniz:');
+    else if (field === 'fen') demo.push('Uzmanlık / çalışma alanınız:', 'Konuyla ilgili deneyim süreniz:');
+    else demo.push('Öğrenim gördüğünüz bölüm / sınıf:', 'Eğitim durumunuz:');
+    var lines = [];
+    if (kind === 'interview') {
+      var qs = [
+        k1 + ' denince aklınıza ilk olarak neler geliyor? Bu kavramı nasıl tanımlarsınız?',
+        k1 + ' ile ilgili kendi deneyimlerinizi anlatır mısınız? Sizi en çok etkileyen durum neydi?',
+        kws.length > 1 ? k2 + ' ile ' + k1 + ' arasında sizce nasıl bir ilişki var?' : 'Bu konunun günlük hayatınıza / işinize etkileri nelerdir?',
+        'Bu süreçte karşılaştığınız zorluklar ya da sorunlar nelerdir? Bunlarla nasıl başa çıkıyorsunuz?',
+        (kws.length > 2 ? k3 : k2) + ' konusunda çevrenizden (kurum, yönetici, aile, arkadaş vb.) ne tür destekler alıyorsunuz? Hangi desteklere ihtiyaç duyuyorsunuz?',
+        'Sizce bu konuda neler yapılmalı? Çözüm önerileriniz nelerdir?',
+        'Eklemek istediğiniz, konuşmadığımız başka bir şey var mı?'
+      ];
+      lines.push('YARI YAPILANDIRILMIŞ GÖRÜŞME FORMU');
+      lines.push('Konu: ' + topic);
+      lines.push('');
+      lines.push('Kişisel Bilgiler');
+      demo.forEach(function (d, i) { lines.push((i + 1) + '. ' + d); });
+      lines.push('');
+      lines.push('Görüşme Soruları');
+      qs.forEach(function (q, i) { lines.push((i + 1) + '. ' + q); lines.push('   Sonda (gerekirse): Biraz daha açar mısınız? Buna bir örnek verebilir misiniz?'); });
+    } else {
+      var items = [
+        k1 + ' konusunu önemli buluyorum.',
+        k1 + ' hakkında yeterli bilgiye sahip olduğumu düşünüyorum.',
+        kws.length > 1 ? k1 + ' ile ' + k2 + ' arasında bir ilişki olduğunu düşünüyorum.' : k1 + ' konusunun günlük hayatımı etkilediğini düşünüyorum.',
+        k2 + ' konusunda kendimi yeterli hissediyorum.',
+        k1 + ' ile ilgili karşılaştığım sorunları çözebiliyorum.',
+        (kws.length > 2 ? k3 : k2) + ' konusunda çevremden yeterli destek görüyorum.',
+        k1 + ' konusunda daha fazla eğitim / bilgilendirme yapılmasını isterim.',
+        'Genel olarak ' + k2 + ' durumumdan memnunum.'
+      ];
+      lines.push('5’Lİ LİKERT ANKET TASLAĞI');
+      lines.push('Konu: ' + topic);
+      lines.push('');
+      lines.push('Bölüm A – Kişisel Bilgiler');
+      demo.forEach(function (d, i) { lines.push((i + 1) + '. ' + d); });
+      lines.push('');
+      lines.push('Bölüm B – ' + k1 + ' ile İlgili Görüşler');
+      lines.push('Lütfen her ifadeye ne ölçüde katıldığınızı işaretleyiniz: 1 = Kesinlikle Katılmıyorum, 2 = Katılmıyorum, 3 = Kararsızım, 4 = Katılıyorum, 5 = Kesinlikle Katılıyorum');
+      items.forEach(function (q, i) { lines.push((i + 1) + '. ' + q + '   [1] [2] [3] [4] [5]'); });
+      lines.push('');
+      lines.push('Not: Hazır ve geçerliği kanıtlanmış bir ölçek kullanacaksan ölçek sahibinden izin alman gerekir. Bu taslak, kendi anketini hazırlarken başlangıç noktasıdır; soruları uzman görüşüne sunup pilot uygulama yap.');
+    }
+    return { consent: consentText(topic, kind), body: lines.join('\n'), demo: demo };
+  }
+  function runSurvey() {
+    var topic = ($('#svTopic').value || '').trim() || currentTopicText();
+    if (!topic) { toast('Önce tez konunu yaz.', 'error'); $('#svTopic').focus(); return; }
+    var kind = ($('input[name="svType"]:checked') || {}).value || 'likert';
+    var d = buildSurveyDraft(topic, kind);
+    svLastText = d.consent + '\n\n----------------------------------------\n\n' + d.body;
+    var out = $('#svOutput');
+    out.hidden = false;
+    out.innerHTML = '<h3>Gönüllü Katılım / Etik Onam Giriş Metni</h3><div class="cx-text">' + esc(d.consent) + '</div>' +
+      '<h3>' + (kind === 'interview' ? 'Görüşme Formu Taslağı' : 'Anket Taslağı') + '</h3><div class="cx-text" id="svDraft">' + esc(d.body) + '</div>' +
+      '<div class="form-actions cx-actions"><button type="button" class="btn btn-outline btn-sm" data-sv-copy>Tümünü Kopyala</button></div>';
+    toast('Taslak hazırlandı.', 'success');
+  }
+
+  /* ---------- 5. Parafraz Koçu ---------- */
+  function paraWords(t) {
+    return trLower(t).replace(/[^\p{L}\p{N}\s'’]/gu, ' ').split(/\s+/).map(function (w) { return w.replace(/['’].*$/, ''); }).filter(Boolean);
+  }
+  function analyzeParaphrase(src, mine) {
+    var a = paraWords(src), b = paraWords(mine);
+    if (!a.length || !b.length) return null;
+    var setA = {};
+    a.forEach(function (w) { setA[w] = 1; });
+    var contentB = b.filter(function (w) { return !TR_STOP_SET[w]; });
+    var shared = contentB.filter(function (w) { return setA[w]; }).length;
+    var overlap = contentB.length ? Math.round(shared / contentB.length * 100) : 0;
+    // en uzun ortak ardışık kelime dizisi
+    var best = 0, bestSeq = [], endB = 0;
+    var dp = [];
+    for (var i = 0; i <= a.length; i++) dp.push(new Array(b.length + 1).fill(0));
+    for (i = 1; i <= a.length; i++) {
+      for (var j = 1; j <= b.length; j++) {
+        if (a[i - 1] === b[j - 1]) {
+          dp[i][j] = dp[i - 1][j - 1] + 1;
+          if (dp[i][j] > best) { best = dp[i][j]; endB = j; }
+        }
+      }
+    }
+    bestSeq = b.slice(endB - best, endB);
+    return { overlap: overlap, run: best, seq: bestSeq.join(' ') };
+  }
+  function renderParaphrase() {
+    var box = $('#paraMeter');
+    if (!box) return;
+    var src = $('#paraSource').value, mine = $('#paraMine').value;
+    var r = analyzeParaphrase(src, mine);
+    if (!r) {
+      box.className = 'para-meter';
+      box.innerHTML = '<p>İki kutuyu da doldurduğunda benzerlik oranı burada görünecek.</p>';
+      return;
+    }
+    var level = (r.run >= 5 || r.overlap >= 70) ? 'bad' : (r.run >= 4 || r.overlap >= 45) ? 'warn' : 'ok';
+    var msg = level === 'bad' ? 'Uyarı: Metnin kaynağa çok benziyor. Cümlenin yapısını değiştir, kelimeleri eş anlamlılarıyla değiştir ve kaynağa bakmadan yeniden yaz.'
+      : level === 'warn' ? 'Dikkat: Bazı bölümler kaynağa benziyor. Özellikle art arda aynı kalan kelimeleri yeniden düzenle.'
+      : 'Güzel! Metnin kaynaktan yeterince farklı görünüyor. Yine de bilginin yanına (Yazar, Yıl) biçiminde kaynak göstermeyi unutma.';
+    box.className = 'para-meter ' + level;
+    box.innerHTML = '<div class="para-meter-row"><span class="para-pct" id="paraPct">%' + r.overlap + '</span><span>kelime benzerliği (ortak anlamlı kelimeler)</span><span>· En uzun aynı kalan dizi: <strong id="paraRun">' + r.run + '</strong> kelime</span></div>' +
+      (r.run >= 3 ? '<p class="para-seq">Aynı kalan dizi: <mark>' + esc(r.seq) + '</mark></p>' : '') +
+      '<p>' + msg + '</p><p class="fine-print">Hatırlatma: Parafraz yapsan da kaynağı metin içinde (Yazar, Yıl) biçiminde belirt ve kaynakçana ekle. Bu gösterge basit bir kelime karşılaştırmasıdır; okulunun intihal programının yerini tutmaz.</p>';
+  }
+
+  /* ---------- Bağlama ---------- */
+  function bindUpgradeEvents() {
+    var ef = $('#topicEngineForm');
+    if (ef) ef.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var p = generatePlanFromInput($('#topicEngineInput').value);
+      if (p) $('#topicEngineResult').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+    document.addEventListener('click', function (e) {
+      var ex = e.target.closest('[data-engine-example]');
+      if (ex) {
+        var t = ENGINE_EXAMPLES[Number(ex.getAttribute('data-engine-example'))];
+        $('#topicEngineInput').value = t;
+        generatePlanFromInput(t);
+        return;
+      }
+      if (e.target.closest('#applyPlanBtn')) { applyPlan(); return; }
+      if (e.target.closest('[data-copy-yok]')) { copyWithToast(state.plan ? state.plan.query : '', 'YÖK Tez arama sorgusu'); return; }
+      if (e.target.closest('[data-goto-engine]')) {
+        showView('dashboard');
+        var inp = $('#topicEngineInput');
+        if (inp) { inp.scrollIntoView({ behavior: 'smooth', block: 'center' }); setTimeout(function () { inp.focus({ preventScroll: true }); }, 350); }
+        return;
+      }
+      var tb = e.target.closest('[data-cx-tab]');
+      if (tb) { showCxTab(tb.getAttribute('data-cx-tab')); return; }
+      if (e.target.closest('[data-ms-copy]')) { copyWithToast(msLastParagraph, 'Yöntem paragrafı'); return; }
+      if (e.target.closest('[data-ms-insert]')) { insertMethodParagraph(); return; }
+      if (e.target.closest('[data-ss-copy]')) { copyWithToast(ssLastText, 'Örneklem açıklaması'); return; }
+      if (e.target.closest('[data-sv-copy]')) { copyWithToast(svLastText, 'Taslak'); return; }
+      var ld = e.target.closest('[data-lit-del]');
+      if (ld) {
+        var id = ld.getAttribute('data-lit-del');
+        state.litMatrix = state.litMatrix.filter(function (r) { return r.id !== id; });
+        saveState(); renderLitMatrix();
+        return;
+      }
+    });
+
+    var msq = $('#msQuestions');
+    if (msq) msq.addEventListener('change', function (e) {
+      var n = e.target.name || '';
+      if (n.indexOf('ms-') === 0) msAnswers[n.slice(3)] = e.target.value;
+    });
+    var msb = $('#msRunBtn'); if (msb) msb.addEventListener('click', runMethodSelector);
+    var ssf = $('#ssForm'); if (ssf) ssf.addEventListener('submit', runSample);
+    var ssu = $('#ssUnknown'); if (ssu) ssu.addEventListener('change', function () { $('#ssN').disabled = this.checked; });
+
+    var lb = $('#litBody');
+    if (lb) lb.addEventListener('input', function (e) {
+      var ta = e.target.closest('[data-lit-col]');
+      if (!ta) return;
+      var tr = ta.closest('[data-lit-id]');
+      var row = state.litMatrix.find(function (r) { return r.id === tr.getAttribute('data-lit-id'); });
+      if (!row) return;
+      row[ta.getAttribute('data-lit-col')] = ta.value;
+      row.example = false;
+      tr.classList.remove('example');
+      saveSoon();
+      $('#litCount').textContent = state.litMatrix.filter(function (r) { return !r.example && LIT_COLS.some(function (c) { return (r[c[0]] || '').trim(); }); }).length + ' kaynak';
+    });
+    var la = $('#litAddBtn');
+    if (la) la.addEventListener('click', function () {
+      ensureLitMatrix();
+      state.litMatrix.push(emptyLitRow());
+      saveState(); renderLitMatrix();
+      var last = $('#litBody tr:last-child textarea'); if (last) last.focus();
+    });
+    var le = $('#litExportBtn'); if (le) le.addEventListener('click', exportLitToChapter);
+    var lc = $('#litCopyBtn'); if (lc) lc.addEventListener('click', function () { litLastText = litSynthesis(); copyWithToast(litLastText, 'Literatür özeti'); });
+
+    var svr = $('#svRunBtn'); if (svr) svr.addEventListener('click', runSurvey);
+    ['#paraSource', '#paraMine'].forEach(function (s) { var el = $(s); if (el) el.addEventListener('input', renderParaphrase); });
+  }
+
+  function renderUpgradeAll() {
+    ensurePlanState();
+    renderEngineChips();
+    renderMsQuestions();
+    renderPlan();
+    renderComplexTopicNote();
+    renderLitMatrix();
+    showCxTab(state.cxTab || 'method');
+    renderParaphrase();
+    renderCoachTopic();
+  }
+
   /* ---------------- Başlat ---------------- */
   function init() {
     storageOK = storageAvailable();
@@ -2770,6 +3700,7 @@
     resetTimerPhase('work');
     bindEvents();
     bindBeginnerEvents();
+    bindUpgradeEvents();
     renderAll();
     var initial = location.hash.replace('#', '');
     showView(VIEW_TITLES[initial] ? initial : 'dashboard', false);
