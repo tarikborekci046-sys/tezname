@@ -5,8 +5,10 @@
 (function () {
   'use strict';
 
-  var STORAGE_KEY = 'tezYardimcisi.veri.v1';
-  var THEME_KEY = 'tezYardimcisi.tema';
+  var STORAGE_KEY = 'tezname.veri.v1';
+  var LEGACY_STORAGE_KEY = 'tezYardimcisi.veri.v1';
+  var THEME_KEY = 'tezname.tema';
+  var LEGACY_THEME_KEY = 'tezYardimcisi.tema';
   var WORDS_PER_PAGE = 300;
 
   /* ---------------- Yardımcılar ---------------- */
@@ -160,6 +162,10 @@
       ['Giriş', 1500], ['Literatür Taraması', 4000], ['Materyal ve Yöntem', 3000],
       ['Bulgular ve Tartışma', 6000], ['Sonuçlar ve Öneriler', 1500], ['Kaynaklar', 0], ['Ekler', 0]
     ] },
+    genel: { name: 'Genel Şablon', chapters: [
+      ['Giriş', 1200], ['Literatür Taraması', 4000], ['Yöntem', 2500],
+      ['Bulgular', 4000], ['Tartışma, Sonuç ve Öneriler', 2500], ['Kaynakça', 0], ['Ekler', 0]
+    ] },
     saglik: { name: 'Sağlık Bilimleri', chapters: [
       ['Giriş', 1200], ['Genel Bilgiler', 5000], ['Gereç ve Yöntem', 2500],
       ['Bulgular', 4000], ['Tartışma', 3500], ['Sonuç ve Öneriler', 1200], ['Kaynaklar', 0], ['Ekler', 0]
@@ -171,7 +177,7 @@
     { key: 'purpose', title: 'Araştırmanın Amacı', guide: 'Genel amacı ve varsa alt amaçları yazın. “Belirlemek”, “incelemek”, “karşılaştırmak” gibi ölçülebilir fiiller kullanın.', ph: 'Bu araştırmanın genel amacı…' },
     { key: 'importance', title: 'Araştırmanın Önemi', guide: 'Çalışmanız alana, uygulamaya veya politikaya ne katacak? Literatürdeki hangi boşluğu dolduruyor?', ph: 'Bu araştırma, … açısından önemlidir.' },
     { key: 'questions', title: 'Araştırma Soruları', guide: 'Her satıra bir araştırma sorusu yazın. Sorular açık, ölçülebilir ve amacınızla tutarlı olmalı.', ph: '1. …\n2. …' },
-    { key: 'hypotheses', title: 'Hipotezler (H0 / H1)', guide: 'Nicel araştırmalarda sıfır hipotezini (H0) ve alternatif hipotezi (H1) birlikte yazın. Nitel araştırmalarda bu alanı boş bırakabilirsiniz.', ph: 'H0: …\nH1: …' },
+    { key: 'hypotheses', title: 'Hipotezler (H0 / H1)', guide: 'Nicel araştırmalarda sıfır hipotezini (H0) ve alternatif hipotezi (H1) birlikte yazın. Nitel araştırmalarda bu alanı boş bırakabilirsin.', ph: 'H0: …\nH1: …' },
     { key: 'method', title: 'Yöntem & Örneklem', guide: 'Araştırma modeli (nicel, nitel, karma), desen, evren ve örneklem, veri toplama araçları ve analiz yöntemini özetleyin.', ph: 'Araştırma, ilişkisel tarama modelinde…' },
     { key: 'limitations', title: 'Sınırlılıklar', guide: 'Çalışmanızın kapsamını sınırlayan zaman, örneklem, ölçme aracı veya yöntem kısıtlarını belirtin.', ph: 'Bu araştırma, … ile sınırlıdır.' }
   ];
@@ -201,7 +207,9 @@
       checklist: defaultChecklist(),
       pomodoro: { mode: 25, sessionsTotal: 0, sessionsToday: 0, focusMinutes: 0, today: todayKey() },
       daily: { goal: 500, date: todayKey(), baseline: 0 },
-      updatedAt: null
+      updatedAt: null,
+      onboarding: { done: false, dismissed: false, stage: '', field: '' },
+      topic: { field: '', who: '', curious: '', ideas: [] }
     };
   }
 
@@ -370,13 +378,24 @@
       s.daily.baseline = parseInt(raw.daily.baseline, 10) || 0;
     }
     s.updatedAt = raw.updatedAt || null;
+    if (raw.onboarding && typeof raw.onboarding === 'object') {
+      s.onboarding = { done: !!raw.onboarding.done, dismissed: !!raw.onboarding.dismissed, stage: String(raw.onboarding.stage || ''), field: String(raw.onboarding.field || '') };
+    }
+    if (raw.topic && typeof raw.topic === 'object') {
+      s.topic = {
+        field: String(raw.topic.field || ''), who: String(raw.topic.who || ''), curious: String(raw.topic.curious || ''),
+        ideas: Array.isArray(raw.topic.ideas) ? raw.topic.ideas.filter(function (x) { return x && typeof x.title === 'string'; }).map(function (x) {
+          return { title: x.title, why: String(x.why || ''), questions: Array.isArray(x.questions) ? x.questions.map(String) : [] };
+        }) : []
+      };
+    }
     return s;
   }
 
   function loadState() {
     if (!storageOK) return defaultState();
     try {
-      var raw = localStorage.getItem(STORAGE_KEY);
+      var raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_STORAGE_KEY);
       if (!raw) return defaultState();
       return normalize(JSON.parse(raw));
     } catch (e) {
@@ -388,6 +407,7 @@
 
   function saveState() {
     state.updatedAt = new Date().toISOString();
+    if (typeof renderNextAction === 'function' && $('#nextCard')) { try { renderNextAction(); } catch (e) {} }
     if (storageOK) {
       try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
       catch (e) { storageOK = false; toast('Veriler kaydedilemedi. Tarayıcı depolama alanı dolu veya kapalı olabilir.', 'error'); }
@@ -463,7 +483,7 @@
   function copyWithToast(text, label) {
     if (!String(text || '').trim()) { toast('Kopyalanacak içerik yok.', 'error'); return; }
     copyText(text).then(function () { toast((label || 'İçerik') + ' panoya kopyalandı.', 'success'); })
-      .catch(function () { toast('Kopyalama başarısız oldu. Metni elle seçip kopyalayabilirsiniz.', 'error'); });
+      .catch(function () { toast('Kopyalama başarısız oldu. Metni elle seçip kopyalayabilirsin.', 'error'); });
   }
 
   /* ---------------- İndirme ---------------- */
@@ -501,7 +521,7 @@
   }
 
   /* ---------------- Görünüm geçişleri ---------------- */
-  var VIEW_TITLES = { dashboard: 'Genel Bakış', writing: 'Yazım Atölyesi', references: 'Kaynakça & Atıf', design: 'Araştırma Tasarımı', checklist: 'Biçimsel Kontrol', focus: 'Pomodoro & Yedekleme' };
+  var VIEW_TITLES = { dashboard: 'Neredeyim?', topic: 'Konu Bul & Netleştir', design: 'Planla & Özet Çıkar', writing: 'Bölüm Bölüm Yaz', references: 'Kaynakça Ekle', checklist: 'Teslim Öncesi Kontrol', guide: 'Sıfırdan Tez Rehberi', focus: 'Araçlar & Yedekleme' };
   var currentView = 'dashboard';
 
   function showView(view, pushHash) {
@@ -519,7 +539,12 @@
       try { history.replaceState(null, '', '#' + view); } catch (e) { /* file:// kısıtlaması */ }
     }
     if (view === 'focus') { renderFocus(); }
-    if (view === 'writing') { renderWriting(); }
+    if (view === 'writing') { renderWriting(); renderCoach(); }
+    if (view === 'topic') { renderTopicResults(); }
+    if (view === 'guide') { renderGuide(); renderEmails(); }
+    if (view === 'dashboard') { renderNextAction(); }
+    var toolsBtn = $('#toolsNavBtn');
+    if (toolsBtn) toolsBtn.classList.toggle('active', view === 'focus');
     closeDrawer();
     window.scrollTo({ top: 0, behavior: 'auto' });
   }
@@ -572,13 +597,13 @@
   /* ---------------- Genel Bakış ---------------- */
   function renderDashboardHead() {
     var m = state.meta;
-    $('#dashTitle').textContent = m.title ? m.title : 'Tezinize hoş geldiniz';
+    $('#dashTitle').textContent = m.title ? m.title : (m.student ? 'Merhaba ' + m.student.split(/\s+/)[0] + '! Tezine birlikte başlayalım' : 'Merhaba! Tezine birlikte başlayalım');
     var bits = [];
     if (m.student) bits.push(m.student);
-    if (m.level) bits.push(m.level + ' Tezi');
+    if (m.level) bits.push(LEVEL_LABELS[m.level] || (m.level + ' Tezi'));
     if (m.university) bits.push(m.university);
     if (m.advisor) bits.push('Danışman: ' + m.advisor);
-    $('#dashSubtitle').textContent = bits.length ? bits.join(' · ') : 'Tez bilgilerinizi girin, yol haritasındaki adımları işaretleyerek ilerlemenizi takip edin.';
+    $('#dashSubtitle').textContent = bits.length ? bits.join(' · ') : 'Burada nerede olduğunu ve sıradaki tek adımını göreceksin. Her şey küçük adımlarla ilerler.';
   }
 
   function renderKPIs() {
@@ -606,7 +631,7 @@
     $('#kpiSources').textContent = fmt(state.sources.length);
     var types = {};
     state.sources.forEach(function (s) { types[s.type] = (types[s.type] || 0) + 1; });
-    $('#kpiSourcesNote').textContent = state.sources.length ? Object.keys(types).map(function (k) { return types[k] + ' ' + TYPE_LABELS[k].toLocaleLowerCase('tr-TR'); }).join(', ') : 'Kaynakçanızda';
+    $('#kpiSourcesNote').textContent = state.sources.length ? Object.keys(types).map(function (k) { return types[k] + ' ' + TYPE_LABELS[k].toLocaleLowerCase('tr-TR'); }).join(', ') : 'Kaynak listende';
   }
 
   var openStages = {};
@@ -629,7 +654,7 @@
       return '<li class="stage' + (complete ? ' complete' : '') + (isOpen ? ' open' : '') + '" data-stage-id="' + esc(st.id) + '">' +
         '<button class="stage-head" data-toggle-stage="' + esc(st.id) + '" aria-expanded="' + isOpen + '">' +
           '<span class="stage-num">' + (complete ? '✓' : (i + 1)) + '</span>' +
-          '<span><span class="stage-title">' + esc(st.title) + '</span>' +
+          '<span><span class="stage-title">' + esc(st.title) + '</span>' + (STAGE_PLAIN[st.title] ? '<span class="stage-plain">' + esc(STAGE_PLAIN[st.title]) + '</span>' : '') +
           '<span class="stage-meta"><span class="bar bar-sm"><span class="bar-fill' + (complete ? ' done' : '') + '" style="width:' + pct + '%;display:block"></span></span><span>' + done + '/' + st.tasks.length + ' · %' + pct + '</span></span></span>' +
           '<svg class="stage-chevron" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
         '</button>' +
@@ -700,6 +725,7 @@
       $('#chapterEditor').innerHTML = ch.content || '';
     }
     updateEditorStats();
+    renderCoach();
   }
 
   function updateEditorStats() {
@@ -1389,10 +1415,10 @@
     $('#readinessRing').style.setProperty('--p', st.pct);
     $('#readinessNote').textContent = st.done + ' / ' + st.total + ' madde tamamlandı';
     var msg = 'Kontrollere başlamak için maddeleri işaretleyin.';
-    if (st.pct === 100 && st.total) msg = 'Tebrikler! Tüm biçimsel kontroller tamamlandı. Teslime hazırsınız.';
-    else if (st.pct >= 75) msg = 'Son aşamadasınız. Kalan birkaç maddeyi tamamlayın.';
-    else if (st.pct >= 40) msg = 'İyi gidiyorsunuz. Biçimsel kontrollerin yarısına yaklaştınız.';
-    else if (st.pct > 0) msg = 'Başlangıç yapıldı. Kılavuzunuzu yanınızda bulundurarak devam edin.';
+    if (st.pct === 100 && st.total) msg = 'Tebrikler! Tüm biçimsel kontroller tamamlandı. Teslime hazırsın.';
+    else if (st.pct >= 75) msg = 'Son aşamadasın. Kalan birkaç maddeyi tamamla.';
+    else if (st.pct >= 40) msg = 'İyi gidiyorsun. Biçimsel kontrollerin yarısına yaklaştın.';
+    else if (st.pct > 0) msg = 'Başlangıç yapıldı. Okulunun kılavuzunu yanında bulundurarak devam et.';
     $('#readinessMsg').textContent = msg;
 
     $('#checklistGrid').innerHTML = state.checklist.map(function (c) {
@@ -1414,6 +1440,7 @@
     var prev = sel.value;
     sel.innerHTML = state.checklist.map(function (c) { return '<option value="' + esc(c.id) + '">' + esc(c.title) + '</option>'; }).join('');
     if (prev && state.checklist.some(function (c) { return c.id === prev; })) sel.value = prev;
+    enhanceChecklist();
   }
 
   /* ---------------- Pomodoro ---------------- */
@@ -1476,7 +1503,7 @@
       $('#timerAnnounce').textContent = 'Çalışma süresi bitti. Mola başladı.';
       resetTimerPhase('break');
     } else {
-      if (!skipped) toast('Mola bitti. Yeni bir çalışma oturumuna hazırsınız.', 'success');
+      if (!skipped) toast('Mola bitti. Yeni bir çalışma oturumuna hazırsın.', 'success');
       $('#timerAnnounce').textContent = 'Mola bitti.';
       resetTimerPhase('work');
     }
@@ -1507,7 +1534,7 @@
       b.classList.toggle('active', on);
       b.setAttribute('aria-checked', on ? 'true' : 'false');
     });
-    if (currentView === 'focus') document.title = (timer.running ? fmtTime(timer.remaining) + ' · ' : '') + 'Pomodoro & Yedekleme — Tezname';
+    if (currentView === 'focus') document.title = (timer.running ? fmtTime(timer.remaining) + ' · ' : '') + 'Araçlar & Yedekleme — Tezname';
   }
 
   function renderFocus() {
@@ -1524,7 +1551,7 @@
     var pct = goal ? Math.round(tw / goal * 100) : 0;
     $('#todayBar').style.width = clamp(pct, 0, 100) + '%';
     $('#todayBar').classList.toggle('done', goal > 0 && tw >= goal);
-    $('#todayNote').textContent = !goal ? 'Bir günlük hedef belirleyin.' : (tw >= goal ? 'Bugünkü hedefinize ulaştınız! (%' + pct + ')' : 'Hedefinizin %' + pct + ' kadarı tamamlandı. ' + fmt(goal - tw) + ' kelime kaldı.');
+    $('#todayNote').textContent = !goal ? 'Bir günlük hedef belirle.' : (tw >= goal ? 'Bugünkü hedefine ulaştın! (%' + pct + ')' : 'Hedefinin %' + pct + ' kadarı tamamlandı. ' + fmt(goal - tw) + ' kelime kaldı.');
     var info = $('#backupInfo');
     if (state.updatedAt) {
       try { info.textContent = 'Son kayıt: ' + new Date(state.updatedAt).toLocaleString('tr-TR'); } catch (e) { info.textContent = ''; }
@@ -1554,7 +1581,7 @@
       }
       confirmDialog({
         title: 'Yedeği geri yükle',
-        message: 'Bu yedek, şu anki tüm verilerinizin üzerine yazılacak. Devam etmek istiyor musunuz?',
+        message: 'Bu yedek, şu anki tüm verilerinin üzerine yazılacak. Devam etmek istiyor musun?',
         confirmText: 'Geri Yükle'
       }).then(function (ok) {
         if (!ok) return;
@@ -1578,14 +1605,15 @@
   function loadSample() {
     var go = function () {
       state = sampleState();
+      state.onboarding = { done: true, dismissed: false, stage: 'topic', field: 'sosyal' };
       openStages = {};
       saveState();
       renderAll();
       showView('dashboard');
-      toast('Örnek tez yüklendi. Tüm bölümleri gezebilirsiniz.', 'success');
+      toast('Örnek tez yüklendi. Tüm bölümleri gezebilirsin.', 'success');
     };
     if (hasUserData()) {
-      confirmDialog({ title: 'Örnek tezi yükle', message: 'Mevcut verileriniz örnek tez ile değiştirilecek. Önce yedek almak isterseniz “Pomodoro & Yedekleme” bölümünü kullanabilirsiniz. Devam edilsin mi?', confirmText: 'Örnek Tezi Yükle' }).then(function (ok) { if (ok) go(); });
+      confirmDialog({ title: 'Örnek tezi yükle', message: 'Mevcut verilerin örnek tez ile değiştirilecek. Önce yedek almak istersen “Araçlar & Yedekleme” bölümünü kullanabilirsin. Devam edilsin mi?', confirmText: 'Örnek Tezi Yükle' }).then(function (ok) { if (ok) go(); });
     } else go();
   }
 
@@ -1599,6 +1627,7 @@
       renderAll();
       showView('dashboard');
       toast('Tüm veriler sıfırlandı.', 'success');
+      openWizard();
     });
   }
 
@@ -1615,6 +1644,7 @@
     renderChecklist();
     renderFocus();
     renderKPIs();
+    refreshBeginnerUI();
   }
 
   /* ---------------- Olaylar ---------------- */
@@ -1629,7 +1659,6 @@
     $('#themeBtn').addEventListener('click', toggleTheme);
     $('#themeBtnMobile').addEventListener('click', toggleTheme);
     $('#sampleBtn').addEventListener('click', loadSample);
-    $('#sampleBtn2').addEventListener('click', loadSample);
     $('#resetBtn').addEventListener('click', resetAll);
     $('#resetBtn2').addEventListener('click', resetAll);
 
@@ -1723,7 +1752,7 @@
         if (!state.chapters.length) { apply('replace'); return; }
         confirmDialog({
           title: tpl.name + ' şablonu',
-          message: 'Mevcut bölümleriniz var. Şablonun bölümleri listenizin sonuna eklenecek; mevcut bölümleriniz ve metinleriniz korunur. Devam edilsin mi?',
+          message: 'Mevcut bölümlerin var. Şablonun bölümleri listenin sonuna eklenecek; mevcut bölümlerin ve metinlerin korunur. Devam edilsin mi?',
           confirmText: 'Sona Ekle',
           cancelText: 'Vazgeç'
         }).then(function (ok) {
@@ -1904,13 +1933,13 @@
     });
     $('#copyBibBtn').addEventListener('click', function () { copyWithToast(bibliographyText(), 'Kaynakça'); });
     $('#exportTxtBtn').addEventListener('click', function () {
-      if (!state.sources.length) { toast('Kaynakçanız boş.', 'error'); return; }
+      if (!state.sources.length) { toast('Kaynak listen henüz boş.', 'error'); return; }
       var head = 'KAYNAKÇA (' + STYLE_LABELS[state.citationStyle] + ')\r\n' + (state.meta.title ? state.meta.title + '\r\n' : '') + '\r\n';
       downloadFile('kaynakca-' + state.citationStyle + '.txt', '\ufeff' + head + bibliographyText().replace(/\n/g, '\r\n') + '\r\n', 'text/plain;charset=utf-8');
       toast('Kaynakça .txt olarak indirildi.', 'success');
     });
     $('#exportBibBtn').addEventListener('click', function () {
-      if (!state.sources.length) { toast('Kaynakçanız boş.', 'error'); return; }
+      if (!state.sources.length) { toast('Kaynak listen henüz boş.', 'error'); return; }
       downloadFile('kaynakca.bib', '\ufeff' + toBibTeX(), 'application/x-bibtex;charset=utf-8');
       toast('BibTeX dosyası indirildi.', 'success');
     });
@@ -2021,7 +2050,7 @@
       var pct = goal ? Math.round(tw / goal * 100) : 0;
       $('#todayBar').style.width = clamp(pct, 0, 100) + '%';
       $('#todayBar').classList.toggle('done', goal > 0 && tw >= goal);
-      $('#todayNote').textContent = !goal ? 'Bir günlük hedef belirleyin.' : (tw >= goal ? 'Bugünkü hedefinize ulaştınız! (%' + pct + ')' : 'Hedefinizin %' + pct + ' kadarı tamamlandı. ' + fmt(goal - tw) + ' kelime kaldı.');
+      $('#todayNote').textContent = !goal ? 'Bir günlük hedef belirle.' : (tw >= goal ? 'Bugünkü hedefine ulaştın! (%' + pct + ')' : 'Hedefinin %' + pct + ' kadarı tamamlandı. ' + fmt(goal - tw) + ' kelime kaldı.');
       saveSoon();
     });
     $('#resetTodayBtn').addEventListener('click', function () {
@@ -2050,6 +2079,683 @@
     });
   }
 
+
+  /* =========================================================
+     Tezname — Yeni başlayanlar için rehberli deneyim
+     ========================================================= */
+
+  /* ---------- Durum alanları ---------- */
+  function ensureBeginnerState() {
+    if (!state.onboarding || typeof state.onboarding !== 'object') state.onboarding = { done: false, dismissed: false, stage: '', field: '' };
+    if (!state.topic || typeof state.topic !== 'object') state.topic = { field: '', who: '', curious: '', ideas: [] };
+  }
+
+  var LEVEL_LABELS = { 'Lisans': 'Lisans Bitirme Projesi', 'Yüksek Lisans': 'Yüksek Lisans Tezi', 'Doktora': 'Doktora Tezi' };
+
+  /* ---------- Yol haritası: günlük dil açıklamaları ---------- */
+  var STAGE_PLAIN = {
+    'Konu Seçimi': 'Ne hakkında yazacağına karar ver. Aklında konu yoksa “Konu Bul & Netleştir” bölümü sana öneriler hazırlar.',
+    'Literatür Taraması': 'Konunla ilgili daha önce yazılmış kitap, makale ve tezleri bul, oku ve not al. Böylece konuyu kimlerin nasıl çalıştığını görürsün.',
+    'Tez Önerisi': 'Neyi, neden ve nasıl araştıracağını 2–5 sayfalık kısa bir planla anlat ve danışmanına / enstitüye sun.',
+    'Yöntem / Metodoloji': 'Bilgiyi nasıl toplayacağına karar ver: anket mi, görüşme mi, deney mi? Kimlerden toplayacağını da belirle.',
+    'Veri Toplama & Analiz': 'Planladığın bilgileri topla, düzenle ve incele. Sonuçları tablo ya da alıntılarla göster.',
+    'Yazım Süreci': 'Bölümleri tek tek yaz. “Bölüm Bölüm Yaz” sayfasında her bölüm için ne yazacağını anlatan rehberler var.',
+    'Biçimsel Kontrol': 'Kenar boşlukları, yazı tipi, sayfa numaraları ve kaynakçanın okulunun kurallarına uyduğunu kontrol et.',
+    'Savunma Hazırlığı': 'Jüri önünde tezini anlatacağın sunumu hazırla, olası sorulara çalış ve teslim işlemlerini tamamla.'
+  };
+
+  /* ---------- Başlangıç sihirbazı ---------- */
+  var wizard = { step: 0, level: '', field: '', stage: '', name: '', months: '' };
+  var wizardLastFocus = null;
+
+  var WIZ_LEVELS = [
+    { v: 'Lisans', t: 'Lisans Bitirme Projesi', d: 'Üniversitenin son yılında hazırlanan mezuniyet çalışması. Genellikle daha kısa ve kapsamı daha dardır.' },
+    { v: 'Yüksek Lisans', t: 'Yüksek Lisans Tezi', d: 'Yüksek lisans eğitiminin sonunda yazılan, bir konuyu derinlemesine inceleyen araştırma.' },
+    { v: 'Doktora', t: 'Doktora Tezi', d: 'Alana yeni bir katkı sunması beklenen, en kapsamlı tez türü.' }
+  ];
+  var WIZ_FIELDS = [
+    { v: 'sosyal', t: 'Sosyal Bilimler', d: 'Eğitim, psikoloji, işletme, sosyoloji, tarih, hukuk, iletişim…' },
+    { v: 'fen', t: 'Fen & Mühendislik', d: 'Mühendislik, bilgisayar, matematik, fizik, kimya, biyoloji…' },
+    { v: 'saglik', t: 'Sağlık Bilimleri', d: 'Hemşirelik, tıp, beslenme, fizyoterapi, eczacılık…' },
+    { v: 'genel', t: 'Emin değilim', d: 'Sorun değil! Her alana uyan genel bir bölüm listesiyle başlarız.' }
+  ];
+  var WIZ_STAGES = [
+    { v: 'none', t: 'Henüz konum bile yok', d: 'Nereden başlayacağını bilmiyorsun. Önce birlikte konu bulalım.' },
+    { v: 'idea', t: 'Aklımda bir fikir var ama net değil', d: 'Bir şeyler düşünüyorsun ama nasıl yazacağını bilmiyorsun. Fikrini netleştirelim.' },
+    { v: 'topic', t: 'Konum belli, yazmaya başlayacağım', d: 'Konun belli. Planını çıkarıp yazmaya geçelim.' }
+  ];
+  var WIZ_MONTHS = [
+    { v: '3', t: 'Yaklaşık 3 ay' }, { v: '6', t: 'Yaklaşık 6 ay' }, { v: '12', t: 'Yaklaşık 1 yıl' }, { v: '', t: 'Henüz belli değil' }
+  ];
+
+  function wizCards(list, key, selected) {
+    return '<div class="wiz-cards">' + list.map(function (o) {
+      var on = o.v === selected;
+      return '<button type="button" class="wiz-card' + (on ? ' selected' : '') + '" data-wiz-key="' + key + '" data-wiz-value="' + esc(o.v) + '" aria-pressed="' + on + '">' +
+        '<span class="wiz-card-check" aria-hidden="true">✓</span><strong>' + esc(o.t) + '</strong>' + (o.d ? '<span>' + esc(o.d) + '</span>' : '') + '</button>';
+    }).join('') + '</div>';
+  }
+
+  function renderWizard() {
+    var body = $('#wizardBody');
+    var html = '';
+    var s = wizard.step;
+    if (s === 0) {
+      html = '<div class="wiz-welcome"><p class="eyebrow">Hoş geldin</p><h2 id="wizardTitle">Tez yazmak gözünü korkutmasın.</h2>' +
+        '<p class="wiz-lead">4 kısa soruyla sana özel yol haritanı hazırlayalım.</p>' +
+        '<ul class="wiz-points"><li>Hiç tez yazmamış olsan da adım adım ilerleyeceksin.</li><li>Her sayfada ne yapman gerektiğini sade bir dille anlatıyoruz.</li><li>Yazdıkların yalnızca senin bilgisayarında saklanır.</li></ul></div>';
+    } else if (s === 1) {
+      html = '<p class="wiz-step">Soru 1 / 4</p><h2 id="wizardTitle">Hangi düzeyde yazıyorsun?</h2><p class="wiz-lead">Sana uygun bölüm listesini ve önerileri buna göre hazırlayacağız.</p>' + wizCards(WIZ_LEVELS, 'level', wizard.level);
+    } else if (s === 2) {
+      html = '<p class="wiz-step">Soru 2 / 4</p><h2 id="wizardTitle">Bölümün hangisine daha yakın?</h2><p class="wiz-lead">Tezinin bölüm başlıkları alanına göre biraz değişir. Emin değilsen son seçeneği işaretle.</p>' + wizCards(WIZ_FIELDS, 'field', wizard.field);
+    } else if (s === 3) {
+      html = '<p class="wiz-step">Soru 3 / 4</p><h2 id="wizardTitle">Şu an neredesin?</h2><p class="wiz-lead">Sana ilk olarak ne yapman gerektiğini söyleyebilmemiz için soruyoruz.</p>' + wizCards(WIZ_STAGES, 'stage', wizard.stage);
+    } else {
+      html = '<p class="wiz-step">Soru 4 / 4 · İsteğe bağlı</p><h2 id="wizardTitle">Adın ve yaklaşık teslim süren</h2><p class="wiz-lead">İstersen boş bırakabilirsin; sonradan da ekleyebilirsin.</p>' +
+        '<label class="field wiz-field"><span>Adın</span><input type="text" id="wizName" placeholder="Adın (isteğe bağlı)" value="' + esc(wizard.name) + '" maxlength="80"></label>' +
+        '<span class="wiz-label">Teslime yaklaşık ne kadar süren var?</span>' +
+        '<div class="wiz-cards wiz-cards-small">' + WIZ_MONTHS.map(function (o) {
+          var on = o.v === wizard.months;
+          return '<button type="button" class="wiz-card' + (on ? ' selected' : '') + '" data-wiz-key="months" data-wiz-value="' + o.v + '" aria-pressed="' + on + '"><span class="wiz-card-check" aria-hidden="true">✓</span><strong>' + esc(o.t) + '</strong></button>';
+        }).join('') + '</div>';
+    }
+    body.innerHTML = html;
+    $$('#wizardProgress span').forEach(function (el, i) { el.classList.toggle('on', i <= s); });
+    $('#wizardBack').hidden = s === 0;
+    $('#wizardSkip').hidden = s !== 4;
+    $('#wizardNext').textContent = s === 0 ? 'Başlayalım' : (s === 4 ? 'Yol Haritamı Hazırla' : 'Devam');
+    var first = body.querySelector('button, input');
+    if (first && s !== 0) { try { first.focus({ preventScroll: true }); } catch (e) {} }
+  }
+
+  function openWizard() {
+    ensureBeginnerState();
+    wizardLastFocus = document.activeElement;
+    wizard = {
+      step: 0,
+      level: state.onboarding.done ? state.meta.level : '',
+      field: state.onboarding.field || '',
+      stage: state.onboarding.stage || '',
+      name: state.meta.student || '',
+      months: ''
+    };
+    $('#wizardBackdrop').hidden = false;
+    document.body.classList.add('no-scroll');
+    renderWizard();
+    closeDrawer();
+  }
+
+  function closeWizard(markDismissed) {
+    $('#wizardBackdrop').hidden = true;
+    document.body.classList.remove('no-scroll');
+    if (markDismissed) { ensureBeginnerState(); state.onboarding.dismissed = true; saveState(); }
+    if (wizardLastFocus && wizardLastFocus.focus) { try { wizardLastFocus.focus(); } catch (e) {} }
+  }
+
+  function wizardNext() {
+    var s = wizard.step;
+    if (s === 1 && !wizard.level) { toast('Devam etmek için bir seçenek işaretle.', 'error'); return; }
+    if (s === 2 && !wizard.field) { toast('Devam etmek için bir seçenek işaretle. Emin değilsen “Emin değilim” seçeneğini seçebilirsin.', 'error'); return; }
+    if (s === 3 && !wizard.stage) { toast('Devam etmek için bir seçenek işaretle.', 'error'); return; }
+    if (s === 4) {
+      var n = $('#wizName'); if (n) wizard.name = n.value.trim();
+      finishWizard();
+      return;
+    }
+    wizard.step++;
+    renderWizard();
+  }
+
+  function addMonthsISO(m) {
+    var d = new Date();
+    d.setMonth(d.getMonth() + m);
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+
+  function finishWizard() {
+    ensureBeginnerState();
+    if (wizard.level) state.meta.level = wizard.level;
+    if (wizard.name) state.meta.student = wizard.name;
+    if (wizard.months) state.meta.deadline = addMonthsISO(parseInt(wizard.months, 10));
+    state.onboarding.done = true;
+    state.onboarding.dismissed = false;
+    state.onboarding.stage = wizard.stage || 'none';
+    state.onboarding.field = wizard.field || 'genel';
+
+    var tplKey = TEMPLATES[state.onboarding.field] ? state.onboarding.field : 'genel';
+    var applySkeleton = function (replace) {
+      var fresh = TEMPLATES[tplKey].chapters.map(function (c) { return { id: uid(), title: c[0], target: c[1], content: '' }; });
+      state.chapters = replace ? fresh : state.chapters;
+      state.activeChapterId = state.chapters[0] ? state.chapters[0].id : null;
+    };
+    var chaptersHaveText = state.chapters.some(function (c) { return chapterWords(c) > 0; });
+    if (!state.chapters.length) applySkeleton(true);
+    else if (!chaptersHaveText) applySkeleton(true);
+
+    // Başlangıç adımına göre yol haritası: konusu belli olan için konu seçimi tamamlanmış sayılır
+    if (state.onboarding.stage === 'topic' && state.roadmap[0]) {
+      state.roadmap[0].tasks.forEach(function (t) { t.done = true; });
+    }
+    saveState();
+    renderAll();
+    closeWizard(false);
+    showView('dashboard');
+    var card = $('#nextCard');
+    if (card) { card.classList.remove('pulse'); void card.offsetWidth; card.classList.add('pulse'); }
+    toast('Yol haritan hazır! Şimdi yapman gereken tek şey aşağıda yazıyor.', 'success');
+  }
+
+  /* ---------- Şimdi Yapman Gereken Tek Şey ---------- */
+  function designFilled() {
+    return DESIGN_FIELDS.filter(function (f) { return (state.design[f.key] || '').trim(); }).length;
+  }
+
+  function computeNextAction() {
+    ensureBeginnerState();
+    var rs = roadmapStats();
+    var stageIdx = state.roadmap.findIndex(function (st) { return !st.tasks.length || st.tasks.some(function (t) { return !t.done; }); });
+    var stepNo = stageIdx < 0 ? state.roadmap.length : stageIdx + 1;
+    var a;
+    if (!state.onboarding.done && !hasUserData()) {
+      a = { title: 'Başlangıç sihirbazını tamamla', text: '4 kısa soruyla sana özel yol haritanı hazırlayalım. Sadece 1 dakika sürer.', btn: 'Sihirbazı Başlat', action: 'wizard', step: 1 };
+    } else if (!state.meta.title.trim()) {
+      a = { title: 'Tez konunu bul ve netleştir', text: 'Henüz bir tez başlığın yok. Üç basit soruyu cevapla, sana uygun konu önerileri hazırlayalım.', btn: 'Konu Bulmaya Git', view: 'topic', step: 1 };
+    } else if (!state.chapters.length) {
+      a = { title: 'Tezinin bölüm listesini oluştur', text: 'Tezinin hangi bölümlerden oluşacağını belirle. Alanına uygun hazır bir liste seçebilirsin.', btn: 'Bölüm Listesi Oluştur', view: 'writing', step: 2 };
+    } else if (designFilled() < 3) {
+      a = { title: 'Araştırma planını çıkar', text: '“' + state.meta.title.trim() + '” için neyi, neden ve nasıl araştıracağını birkaç cümleyle yaz. Her kutu için hazır başlangıç cümleleri var.', btn: 'Planlamaya Başla', view: 'design', step: 3 };
+    } else {
+      var pending = state.chapters.find(function (c) {
+        if (/kaynak|ekler/i.test(c.title)) return false;
+        var w = chapterWords(c);
+        return c.target ? w < c.target * 0.8 : w < 300;
+      });
+      if (pending) {
+        var w = chapterWords(pending);
+        a = { title: '“' + pending.title + '” bölümünü yaz', text: w ? 'Bu bölümde şu an ' + fmt(w) + ' kelime var' + (pending.target ? ', hedefin ' + fmt(pending.target) + ' kelime' : '') + '. Kaldığın yerden devam et; ne yazacağını anlatan rehber bölümün üstünde.' : 'Bu bölüm henüz boş. Bölümün üstündeki rehbere bak ve “Taslak Başlangıç Ekle” ile başla.', btn: 'Bu Bölümü Yaz', view: 'writing', chapter: pending.id, step: Math.max(stepNo, 4) };
+      } else if (state.sources.length < 5) {
+        a = { title: 'Kullandığın kaynakları kaynakçaya ekle', text: 'Şu an ' + state.sources.length + ' kaynağın var. Okuduğun kitap, makale ve tezleri ekle; kaynakça biçimini senin yerine hazırlayalım.', btn: 'Kaynak Ekle', view: 'references', step: 6 };
+      } else if (!(state.design.ozet || '').trim()) {
+        a = { title: 'Tezinin özetini yaz', text: 'Bölümlerin büyük ölçüde hazır. Şimdi araştırmanı 150–300 kelimeyle anlatan özeti yaz.', btn: 'Özeti Yaz', view: 'design', step: 6 };
+      } else if (checklistStats().pct < 100) {
+        a = { title: 'Teslim öncesi kontrolleri yap', text: 'Kenar boşlukları, yazı tipi ve sayfa numaraları gibi biçim kurallarını kontrol listesinden tek tek işaretle.', btn: 'Kontrol Listesine Git', view: 'checklist', step: 7 };
+      } else if (rs.pct < 100) {
+        a = { title: 'Yol haritandaki kalan görevleri tamamla', text: 'Yazım ve kontroller tamam görünüyor. Yol haritasında işaretlemediğin görevleri gözden geçir.', btn: 'Yol Haritasına Bak', action: 'roadmap', step: stepNo };
+      } else {
+        a = { title: 'Tebrikler, tezin teslime hazır görünüyor!', text: 'Son bir kez danışmanının geri bildirimlerini kontrol et ve savunma sunumunu hazırla.', btn: 'Savunma Rehberine Bak', view: 'guide', step: 8 };
+      }
+    }
+    return a;
+  }
+
+  var nextActionCurrent = null;
+  function renderNextAction() {
+    if (!$('#nextCard')) return;
+    ensureBeginnerState();
+    var a = computeNextAction();
+    nextActionCurrent = a;
+    $('#nextTitle').textContent = a.title;
+    $('#nextText').textContent = a.text;
+    $('#nextActionBtn').textContent = a.btn;
+    var total = state.roadmap.length || 8;
+    $('#nextStepLabel').textContent = 'Adım ' + Math.min(a.step || 1, total) + ' / ' + total;
+    var rs = roadmapStats();
+    $('#nextProgressText').textContent = '%' + rs.pct;
+    $('#nextProgressBar').style.width = rs.pct + '%';
+    $('#nextProgressBar').classList.toggle('done', rs.pct === 100 && rs.total > 0);
+  }
+
+  function runNextAction() {
+    var a = nextActionCurrent || computeNextAction();
+    if (a.action === 'wizard') { openWizard(); return; }
+    if (a.action === 'roadmap') { var rm = $('#roadmap'); if (rm) rm.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+    if (a.chapter) { syncEditorToState(); state.activeChapterId = a.chapter; }
+    if (a.view) showView(a.view);
+  }
+
+  /* ---------- Konu Bul & Netleştir ---------- */
+  var TOPIC_EXAMPLES = [
+    { field: 'eğitim teknolojileri', who: 'üniversite öğrencileri', curious: 'motivasyon' },
+    { field: 'sosyal medya', who: 'lise öğrencileri', curious: 'özgüven' },
+    { field: 'uzaktan çalışma', who: 'çalışanlar', curious: 'iş doyumu' },
+    { field: 'yapay zekâ', who: 'sağlık çalışanları', curious: 'kullanım kaygısı' },
+    { field: 'sürdürülebilirlik', who: 'tüketiciler', curious: 'satın alma davranışı' }
+  ];
+
+  function capTR(s) { s = String(s || '').trim(); return s ? s.charAt(0).toLocaleUpperCase('tr-TR') + s.slice(1) : s; }
+  var TITLE_SMALL = ['ve', 'ile', 'veya', 'ya', 'de', 'da', 'için', 'gibi'];
+  function titleCaseTR(s) {
+    return String(s || '').trim().split(/\s+/).map(function (w, i) {
+      var lw = w.toLocaleLowerCase('tr-TR');
+      if (i > 0 && TITLE_SMALL.indexOf(lw) >= 0) return lw;
+      return capTR(w);
+    }).join(' ');
+  }
+
+  function generateTopicIdeas(field, who, curious) {
+    var F = titleCaseTR(field), W = titleCaseTR(who), C = titleCaseTR(curious);
+    var ideas = [
+      { title: F + ' ve ' + W + ': ' + C + ' Üzerine Bir İnceleme',
+        why: 'Konuyu, kimi incelediğini ve neyi merak ettiğini tek başlıkta toplar. Keşfetmeye yönelik çalışmalar için uygundur.' },
+      { title: W + ' Açısından ' + F + ' Kullanımı ile ' + C + ' Arasındaki İlişki',
+        why: 'İki şey arasında bir bağ olup olmadığını sorar. Anketle yapılan çalışmalar için uygundur.' },
+      { title: F + ' Uygulamalarının ' + W + ' Üzerindeki Etkisi: ' + C + ' Örneği',
+        why: 'Bir uygulamanın ya da durumun etkisini anlamaya odaklanır.' },
+      { title: W + ' Gözünden ' + F + ': ' + C + ' Deneyimlerinin İncelenmesi',
+        why: 'İnsanların kendi deneyimlerini ve görüşlerini anlatmasına dayanır. Görüşme yapılan çalışmalar için uygundur.' }
+    ];
+    ideas.forEach(function (idea) {
+      idea.questions = [
+        W.charAt(0).toLocaleUpperCase('tr-TR') + W.slice(1) + ' arasında ' + C + ' düzeyi nasıldır?',
+        F.charAt(0).toLocaleUpperCase('tr-TR') + F.slice(1) + ' ile ' + C + ' arasında bir ilişki var mıdır?',
+        C.charAt(0).toLocaleUpperCase('tr-TR') + C.slice(1) + ', yaş, cinsiyet ya da deneyim gibi özelliklere göre değişmekte midir?'
+      ];
+    });
+    return ideas;
+  }
+
+  function renderTopicChips() {
+    var box = $('#topicChips');
+    if (!box) return;
+    box.innerHTML = '<span class="chip-label">Fikir almak için örnek seç:</span>' + TOPIC_EXAMPLES.map(function (e, i) {
+      return '<button type="button" class="chip" data-topic-example="' + i + '">' + esc(capTR(e.field)) + ' · ' + esc(e.who) + ' · ' + esc(e.curious) + '</button>';
+    }).join('');
+    $('#topicFieldList').innerHTML = TOPIC_EXAMPLES.map(function (e) { return '<option value="' + esc(e.field) + '">'; }).join('');
+  }
+
+  function renderTopicResults() {
+    ensureBeginnerState();
+    var t = state.topic;
+    $('#topicField').value = t.field || '';
+    $('#topicWho').value = t.who || '';
+    $('#topicCurious').value = t.curious || '';
+    var ideas = Array.isArray(t.ideas) ? t.ideas : [];
+    $('#topicResultsCard').hidden = !ideas.length;
+    $('#topicResults').innerHTML = ideas.map(function (idea, i) {
+      var chosen = state.meta.title.trim() === idea.title;
+      return '<article class="topic-idea' + (chosen ? ' chosen' : '') + '">' +
+        '<span class="topic-idea-num">Öneri ' + (i + 1) + '</span>' +
+        '<h3>' + esc(idea.title) + '</h3>' +
+        '<p class="muted">' + esc(idea.why) + '</p>' +
+        '<p class="topic-q-label">Bu konuyla cevaplayabileceğin araştırma soruları:</p>' +
+        '<ul class="topic-questions">' + idea.questions.map(function (q) { return '<li>' + esc(q) + '</li>'; }).join('') + '</ul>' +
+        '<button type="button" class="btn ' + (chosen ? 'btn-outline' : 'btn-primary') + ' btn-sm" data-choose-topic="' + i + '">' + (chosen ? '✓ Tez Konun Oldu' : 'Bunu Tez Konum Yap') + '</button>' +
+      '</article>';
+    }).join('');
+    var hasTitle = !!state.meta.title.trim();
+    $('#currentTopicCard').hidden = !hasTitle;
+    $('#currentTopicTitle').textContent = state.meta.title;
+  }
+
+  function chooseTopic(i) {
+    ensureBeginnerState();
+    var idea = state.topic.ideas[i];
+    if (!idea) return;
+    state.meta.title = idea.title;
+    if (!(state.design.questions || '').trim()) {
+      state.design.questions = idea.questions.map(function (q, k) { return (k + 1) + '. ' + q; }).join('\n');
+    }
+    if (state.roadmap[0] && state.onboarding && state.onboarding.stage !== 'none') { /* konu netleşiyor */ }
+    saveState();
+    fillMetaForm();
+    renderDashboardHead();
+    fillDesign();
+    renderTopicResults();
+    renderNextAction();
+    toast('“' + idea.title + '” tez konun olarak kaydedildi.', 'success');
+  }
+
+  /* ---------- Planlama kartları: başlangıç cümleleri ve örnekler ---------- */
+  var DESIGN_HELP = {
+    problem: { plain: 'Problem cümlesi ne demek? Kısaca: “Ortada ne sorun var, neden araştırıyorsun?”', starter: 'Bu araştırmanın problemi, [kim/ne] açısından [konu] konusunun yeterince incelenmemiş olmasıdır.', example: 'Bu araştırmanın problemi, uzaktan eğitim sürecinde üniversite öğrencilerinin motivasyonlarının hangi etmenlerden etkilendiğinin yeterince bilinmemesidir.' },
+    purpose: { plain: 'Amaç ne demek? Kısaca: “Bu çalışmanın sonunda neyi öğrenmiş ya da göstermiş olmak istiyorsun?”', starter: 'Bu araştırmada, [hedef kitle] üzerindeki [konu] etkisinin incelenmesi amaçlanmaktadır.', example: 'Bu araştırmada, uzaktan eğitimin üniversite öğrencilerinin akademik motivasyonu üzerindeki etkisinin incelenmesi amaçlanmaktadır.' },
+    importance: { plain: 'Önem ne demek? Kısaca: “Bu çalışma kime, ne fayda sağlayacak?”', starter: 'Bu araştırma, [kim] için [hangi konuda] yol gösterici bilgiler sunması açısından önemlidir.', example: 'Bu araştırma, öğretim elemanlarına uzaktan eğitimde öğrenci motivasyonunu artıracak uygulamalar konusunda yol gösterici bilgiler sunması açısından önemlidir.' },
+    questions: { plain: 'Araştırma sorusu ne demek? Kısaca: “Çalışmanın sonunda cevaplamak istediğin sorular neler?” Her satıra bir soru yaz.', starter: '1. [Hedef kitle] arasında [konu] düzeyi nasıldır?\n2. [Konu], [özellik: cinsiyet, yaş vb.] göre değişmekte midir?', example: '1. Üniversite öğrencilerinin akademik motivasyon düzeyleri nasıldır?\n2. Motivasyon düzeyleri cinsiyete göre değişmekte midir?' },
+    hypotheses: { plain: 'Hipotez ne demek? Kısaca: “Araştırmadan önce tahmin ettiğin sonuç.” H0 “fark/ilişki yok”, H1 “fark/ilişki var” der. Görüşme yaptığın bir çalışmada boş bırakabilirsin.', starter: 'H0: [Gruplar] arasında [konu] açısından anlamlı bir fark yoktur.\nH1: [Gruplar] arasında [konu] açısından anlamlı bir fark vardır.', example: 'H0: Kız ve erkek öğrencilerin motivasyon düzeyleri arasında anlamlı bir fark yoktur.\nH1: Kız ve erkek öğrencilerin motivasyon düzeyleri arasında anlamlı bir fark vardır.' },
+    method: { plain: 'Yöntem ne demek? Kısaca: “Bilgiyi kimden, nasıl toplayacaksın ve nasıl inceleyeceksin?”', starter: 'Araştırma [nicel/nitel] yöntemle yürütülecektir. Veriler [kim] arasından seçilen [kaç] kişiden [anket/görüşme] ile toplanacak ve [nasıl] analiz edilecektir.', example: 'Araştırma nicel yöntemle yürütülecektir. Veriler üniversite öğrencileri arasından seçilen 300 kişiden çevrim içi anket ile toplanacak ve istatistik programıyla analiz edilecektir.' },
+    limitations: { plain: 'Sınırlılık ne demek? Kısaca: “Çalışman neleri kapsamıyor ya da hangi kısıtları var?”', starter: 'Bu araştırma, [zaman] döneminde [yer/grup] ile ve [kullanılan araç] ile sınırlıdır.', example: 'Bu araştırma, 2025-2026 eğitim-öğretim yılında bir devlet üniversitesinde öğrenim gören öğrenciler ile sınırlıdır.' }
+  };
+
+  function enhanceDesignCards() {
+    DESIGN_FIELDS.forEach(function (f) {
+      var ta = $('#design-' + f.key);
+      var help = DESIGN_HELP[f.key];
+      if (!ta || !help) return;
+      var card = ta.closest('.design-card');
+      var guide = card.querySelector('.design-guide');
+      if (guide) guide.textContent = help.plain;
+      if (card.querySelector('.design-tools')) return;
+      var tools = document.createElement('div');
+      tools.className = 'design-tools';
+      tools.innerHTML = '<button type="button" class="btn btn-outline btn-sm" data-starter="' + f.key + '">Hazır Başlangıç Cümlesi Ekle</button>' +
+        '<button type="button" class="btn btn-ghost btn-sm" data-example="' + f.key + '" aria-expanded="false">Örnek Gör</button>';
+      ta.parentNode.insertBefore(tools, ta);
+      var ex = document.createElement('div');
+      ex.className = 'example-box';
+      ex.id = 'example-' + f.key;
+      ex.hidden = true;
+      ex.innerHTML = '<span class="example-label">Örnek</span><p>' + esc(help.example).replace(/\n/g, '<br>') + '</p>';
+      ta.parentNode.insertBefore(ex, ta.nextSibling);
+    });
+  }
+
+  function insertStarter(key) {
+    var ta = $('#design-' + key);
+    var help = DESIGN_HELP[key];
+    if (!ta || !help) return;
+    var cur = ta.value;
+    ta.value = cur.trim() ? cur.replace(/\s+$/, '') + '\n' + help.starter : help.starter;
+    state.design[key] = ta.value;
+    updateDesignCount(key);
+    saveState();
+    ta.focus();
+    var start = ta.value.indexOf('[', ta.value.length - help.starter.length);
+    if (start >= 0) { var end = ta.value.indexOf(']', start); try { ta.setSelectionRange(start, end + 1); } catch (e) {} }
+    renderNextAction();
+    toast('Başlangıç cümlesi eklendi. Köşeli parantezli yerleri doldur.', 'success');
+  }
+
+  /* ---------- Bölüm rehberleri ---------- */
+  var CHAPTER_GUIDES = [
+    { match: /giri[şs]|problem/i, tips: ['Okuyucuya konunu tanıt: Neden bu konu önemli?', 'Araştırmanın problemini, amacını ve önemini kısaca anlat.', 'Araştırma sorularını ve varsa sınırlılıkları yaz.', 'Tezin geri kalanında hangi bölümlerin olduğunu bir paragrafla özetleyebilirsin.'],
+      starter: '<h2>Problem Durumu</h2><p>[Konunu] son yıllarda giderek daha fazla önem kazanmıştır. [Bu konunun neden önemli olduğunu 2–3 cümleyle anlat.]</p><p>Ancak [hangi konuda eksik ya da sorun olduğunu yaz]. Bu nedenle bu araştırmada [neyi araştırdığını yaz].</p><h2>Araştırmanın Amacı</h2><p>Bu araştırmanın amacı, [neyi, kim üzerinde incelediğini yaz].</p><h2>Araştırmanın Önemi</h2><p>Bu araştırma, [kime ve nasıl fayda sağlayacağını yaz] açısından önemlidir.</p>' },
+    { match: /literat|kuramsal|genel bilgi|ilgili ara|kaynak tarama|kavramsal/i, tips: ['Konunla ilgili temel kavramları açıkla.', 'Daha önce yapılmış çalışmaları anlat: kim, ne zaman, ne bulmuş?', 'Çalışmaları konularına göre grupla, tek tek listelemek yerine karşılaştır.', 'Her bilgiyi aldığın kaynağı metin içinde göster, örn. (Yılmaz, 2023).'],
+      starter: '<h2>[Temel Kavram 1]</h2><p>[Kavramın ne anlama geldiğini kendi cümlelerinle açıkla] (Yazar, Yıl).</p><h2>[Temel Kavram 2]</h2><p>[İkinci kavramı açıkla ve konunla ilişkisini kur] (Yazar, Yıl).</p><h2>İlgili Araştırmalar</h2><p>[Yazar] (Yıl) tarafından yapılan araştırmada [ne incelendiği ve ne bulunduğu] görülmüştür.</p><p>Benzer şekilde, [Yazar] (Yıl) [bulguları] ortaya koymuştur. Bu çalışmalar genel olarak [ortak sonucu] göstermektedir.</p>' },
+    { match: /y[öo]ntem|materyal|gere[çc]/i, tips: ['Araştırmanın türünü söyle: anket mi (nicel), görüşme mi (nitel), ikisi birden mi?', 'Kimlerle çalıştığını yaz: kaç kişi, nasıl seçildiler?', 'Bilgiyi hangi araçla topladığını anlat: anket, ölçek, görüşme formu, deney…', 'Topladığın bilgiyi nasıl incelediğini (analiz) açıkla.'],
+      starter: '<h2>Araştırma Modeli</h2><p>Bu araştırma, [nicel / nitel / karma] araştırma yöntemiyle yürütülmüştür. [Neden bu yöntemi seçtiğini bir cümleyle açıkla.]</p><h2>Çalışma Grubu / Örneklem</h2><p>Araştırmanın katılımcıları, [kimlerden] oluşmaktadır. Çalışmaya [kaç] kişi katılmıştır.</p><h2>Veri Toplama Araçları</h2><p>Veriler, [hangi anket, ölçek ya da görüşme formu] ile toplanmıştır.</p><h2>Verilerin Analizi</h2><p>Toplanan veriler [hangi program ya da yöntem] ile analiz edilmiştir.</p>' },
+    { match: /bulgu/i, tips: ['Elde ettiğin sonuçları sırayla, araştırma sorularına göre sun.', 'Tabloları ve şekilleri numaralandır ve altına kısa açıklama yaz.', 'Bu bölümde yorum yapma; sadece “ne bulduğunu” anlat.', 'Rakamları metinde de kısaca özetle.'],
+      starter: '<h2>[Birinci Araştırma Sorusuna İlişkin Bulgular]</h2><p>Araştırmaya katılan [kaç] kişinin [neye ilişkin] sonuçları incelendiğinde, [bulduğun sonucu yaz].</p><p>[Tablo 1. Tablo başlığı buraya]</p><h2>[İkinci Araştırma Sorusuna İlişkin Bulgular]</h2><p>[İkinci soruya ilişkin bulgularını yaz.]</p>' },
+    { match: /tart[ıi][şs]ma/i, tips: ['Bulgularının ne anlama geldiğini yorumla.', 'Sonuçlarını daha önceki çalışmalarla karşılaştır: benzer mi, farklı mı?', 'Beklemediğin sonuçlar varsa olası nedenlerini yaz.', 'Bulgular bölümünde yazdıklarını tekrar etmek yerine “neden böyle?” sorusuna cevap ver.'],
+      starter: '<p>Bu araştırmada elde edilen bulgular, [ana bulgunu bir cümleyle yaz]. Bu sonuç, [Yazar] (Yıl) tarafından yapılan çalışmanın bulgularıyla [benzerlik göstermektedir / farklılık göstermektedir].</p><p>Bu durumun olası nedenlerinden biri [nedenini yaz] olabilir.</p>' },
+    { match: /sonu[çc]|[öo]neri/i, tips: ['Araştırma sorularına verdiğin cevapları kısaca özetle.', 'Çalışmanın en önemli sonuçlarını maddeler hâlinde yazabilirsin.', 'Uygulamaya yönelik öneriler sun: kim ne yapabilir?', 'Gelecekte bu konuda araştırma yapacaklara öneriler ekle.'],
+      starter: '<h2>Sonuçlar</h2><p>Bu araştırmada [neyin incelendiğini yaz]. Elde edilen sonuçlara göre [en önemli sonucunu yaz].</p><h2>Öneriler</h2><ul><li>[Uygulamaya yönelik öneri]</li><li>[Gelecek araştırmalara yönelik öneri]</li></ul>' },
+    { match: /kaynak/i, tips: ['Tezinde metin içinde gösterdiğin tüm kaynakları buraya listele.', '“Kaynakça Ekle” sayfası kaynakları senin için doğru biçimde hazırlar.', 'Kaynakları yazar soyadına göre alfabetik sırala (IEEE stilinde numaraya göre).', 'Metinde kullandığın her kaynak kaynakçada olmalı; kaynakçadaki her kaynak da metinde kullanılmış olmalı.'],
+      starter: '<p>[Kaynaklarını “Kaynakça Ekle” sayfasından ekleyip .txt olarak indirebilir ya da Word çıktısında otomatik oluşturabilirsin.]</p>' },
+    { match: /ek/i, tips: ['Anket, görüşme soruları, izin belgeleri gibi ekleri buraya koy.', 'Her eki numaralandır: Ek 1, Ek 2…', 'Etik kurul izni gibi belgeleri de ek olarak verebilirsin.'],
+      starter: '<h2>Ek 1. [Ek başlığı]</h2><p>[Ek içeriğini buraya ekle.]</p>' }
+  ];
+  var CHAPTER_GUIDE_DEFAULT = { tips: ['Bu bölümde okuyucuya ne anlatmak istediğini bir cümleyle belirle.', 'Konuyu alt başlıklara bölerek yaz.', 'Kullandığın bilgilerin kaynağını metin içinde göster.', 'Bitirdiğinde danışmanına gösterip geri bildirim al.'],
+    starter: '<h2>[Alt başlık]</h2><p>[Bu bölümde anlatmak istediğin konuyu buraya yazmaya başla.]</p><p>[Destekleyen bilgileri ve kaynaklarını ekle] (Yazar, Yıl).</p>' };
+
+  function guideForChapter(ch) {
+    if (!ch) return CHAPTER_GUIDE_DEFAULT;
+    for (var i = 0; i < CHAPTER_GUIDES.length; i++) if (CHAPTER_GUIDES[i].match.test(ch.title)) return CHAPTER_GUIDES[i];
+    return CHAPTER_GUIDE_DEFAULT;
+  }
+
+  function renderCoach() {
+    var ch = getActiveChapter();
+    var list = $('#coachList');
+    if (!list) return;
+    var g = guideForChapter(ch);
+    list.innerHTML = g.tips.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('');
+  }
+
+  function insertDraftStarter() {
+    var ch = getActiveChapter();
+    if (!ch) return;
+    var g = guideForChapter(ch);
+    var editor = $('#chapterEditor');
+    var empty = !htmlToText(editor.innerHTML).trim();
+    editor.innerHTML = empty ? g.starter : editor.innerHTML + g.starter;
+    ch.content = editor.innerHTML;
+    updateEditorStats();
+    renderChapterList();
+    renderKPIs();
+    saveState();
+    editor.focus();
+    toast('Taslak başlangıç eklendi. Köşeli parantezli yerleri kendi bilgilerinle değiştir.', 'success');
+  }
+
+  /* ---------- Teslim öncesi kontrol: nasıl yapılır açıklamaları ---------- */
+  var CHECK_HOW = {
+    'Sayfa boyutu A4': 'Word’de Düzen → Boyut → A4 seç.',
+    'Sol kenar boşluğu': 'Word’de Düzen → Kenar Boşlukları → Özel Kenar Boşlukları yolundan sol boşluğu 4 cm yap (okulunun kılavuzuna göre değişebilir).',
+    'Sağ, üst ve alt': 'Aynı pencerede sağ, üst ve alt boşlukları 2,5 cm yap.',
+    'Paragraf girintileri': 'Metni seç, Giriş sekmesinde “İki Yana Yasla” düğmesine bas. Paragraf ayarlarından ilk satır girintisini 1,25 cm yapabilirsin.',
+    'Tablo ve şekiller': 'Tabloya tıkla, ortala düğmesini kullan. Tablo çok genişse yazı boyutunu küçült ya da sayfayı yatay yap.',
+    'Ana metin yazı tipi': 'Tüm metni Ctrl+A ile seç, Giriş sekmesinden yazı tipini Times New Roman, boyutunu 12 yap.',
+    'Satır aralığı': 'Metni seç, Giriş → Satır ve Paragraf Aralığı → 1,5 seç.',
+    'Başlıkların düzeyi': 'Başlıklar için Word’ün “Başlık 1, Başlık 2” stillerini kullan; böylece hepsi aynı görünür ve içindekiler otomatik oluşur.',
+    'Dipnotlar': 'Dipnot eklemek için Başvurular → Dipnot Ekle. Dipnot yazısını 10 punto yapabilirsin.',
+    'Doğrudan alıntılar': 'Bir kaynaktan kelimesi kelimesine aldığın cümleyi tırnak içinde yaz ve yanına yazar, yıl ve sayfa numarasını ekle.',
+    'Ön sayfalar küçük Roma': 'Sayfa numarasını ekledikten sonra numaraya çift tıkla, Sayfa Numarası Biçimi → i, ii, iii seç.',
+    'Ana metin 1': 'Giriş bölümünün başında Düzen → Kesmeler → Sonraki Sayfa ile bölüm kesmesi ekle; sonra numarayı 1’den başlat.',
+    'Sayfa numaralarının konumu': 'Ekle → Sayfa Numarası menüsünden konumunu seç (örn. sayfanın altı, orta).',
+    'Dış kapakta': 'İlk sayfada numarayı gizlemek için üstbilgiye çift tıkla ve “İlk Sayfada Farklı” seçeneğini işaretle.',
+    'Dış kapak ve iç kapak': 'Okulunun kılavuzundaki kapak örneğini indir ve üzerindeki bilgileri kendine göre değiştir.',
+    'Onay sayfası': 'Kılavuzdaki onay sayfası örneğini kullan; jüri üyelerinin adları ve imza yerleri bulunmalı.',
+    'Etik beyan': 'Kılavuzda yer alan etik beyan metnini aynen ekle ve imzala.',
+    'Özet ve Abstract': '“Planla & Özet Çıkar” sayfasında yazdığın Özet ve Abstract’ı kullan; Word çıktısına otomatik eklenir.',
+    'İçindekiler listesi': 'Başlık stillerini kullandıysan Başvurular → İçindekiler ile otomatik oluştur. Son değişiklikten sonra sağ tık → Alanı Güncelle.',
+    'Tablo listesi': 'Başvurular → Şekil Ekle / Tablo Dizini Ekle ile otomatik liste oluşturabilirsin.',
+    'Teşekkür ve ithaf': 'İstersen ailene, danışmanına ya da destek olanlara kısa bir teşekkür yazısı ekleyebilirsin.',
+    'benzerlik raporu alındı': 'Tezinin Word ya da PDF dosyasını danışmanın veya enstitünün kullandığı intihal programına yükle ve raporu indir.',
+    'Benzerlik oranı': 'Rapordaki yüzdeyi okulunun izin verdiği üst sınırla karşılaştır. Sınırı enstitünden öğrenebilirsin.',
+    'Rapordaki eşleşmeler': 'Raporda renkli işaretlenen cümlelere bak; başka kaynaktan alınmışsa kendi cümlelerinle yeniden yaz ve kaynak göster.',
+    'doğrudan ve dolaylı alıntılar': 'Başkasının fikrini kendi cümlelerinle anlatsan bile yanına (Yazar, Yıl) şeklinde kaynak ekle.',
+    'Etik kurul onay belgesi': 'İnsanlarla anket ya da görüşme yapacaksan veri toplamadan ÖNCE üniversitenin etik kuruluna başvur.',
+    'Ölçek / anket kullanım': 'Başkasının geliştirdiği bir anketi kullanacaksan sahibinden e-posta ile izin iste.',
+    'Kurum uygulama izinleri': 'Okul, hastane gibi kurumlarda veri toplayacaksan kurumdan ve gerekiyorsa il müdürlüğünden yazılı izin al.',
+    'Katılımcı onam': 'Katılımcılara çalışmayı anlatan ve gönüllü katıldıklarını gösteren bir form imzalat; isimleri tezde kullanma.',
+    'Danışman onayı': 'Danışmanından tezin teslime hazır olduğuna dair imzalı onay formunu al.',
+    'Jüri üyelerine': 'Enstitünün belirlediği tarihten önce tezi jüri üyelerine ulaştır.',
+    'Savunma tarihi': 'Savunma günü, saati ve yerini enstitüden ya da danışmanından öğren.',
+    'Savunma sunumu': '10–20 slaytlık kısa bir sunum hazırla: amaç, yöntem, bulgular, sonuç.',
+    'Cilt rengi': 'Enstitünün istediği cilt rengini ve kapak yazısını kırtasiyeye / ciltçiye göster.',
+    'Basılı nüshalar': 'Enstitünün istediği kopya sayısını ve elektronik teslim şeklini öğren ve hazırla.'
+  };
+
+  function howFor(text) {
+    var keys = Object.keys(CHECK_HOW);
+    for (var i = 0; i < keys.length; i++) if (text.indexOf(keys[i]) >= 0) return CHECK_HOW[keys[i]];
+    return '';
+  }
+
+  function enhanceChecklist() {
+    $$('#checklistGrid .check-item').forEach(function (li) {
+      var cb = li.querySelector('input[data-check-item]');
+      if (!cb) return;
+      var cat = state.checklist.find(function (c) { return c.id === cb.getAttribute('data-check-cat'); });
+      var it = cat && cat.items.find(function (x) { return x.id === cb.getAttribute('data-check-item'); });
+      if (!it || it.custom) return;
+      var how = howFor(it.text);
+      if (!how) return;
+      li.querySelectorAll('.check-how').forEach(function (old) { old.remove(); });
+      var label = li.querySelector('label');
+      var span = document.createElement('span');
+      span.className = 'check-how';
+      span.textContent = 'Nasıl yapılır? ' + how;
+      label.appendChild(span);
+    });
+  }
+
+  /* ---------- Rehber: SSS, sözlük, e-postalar ---------- */
+  var GUIDE_ITEMS = [
+    { cat: 'sss', q: 'Tez nedir?', a: '<p>Tez, bir öğrencinin seçtiği bir konuyu belirli kurallara göre araştırıp yazdığı uzun bir çalışmadır. Amaç, bir soruya sistemli şekilde cevap aramak ve bunu düzgün biçimde raporlamaktır. Lisans bitirme projesi, yüksek lisans tezi ve doktora tezi benzer adımları izler; farkları kapsam ve derinliktir.</p>' },
+    { cat: 'sss', q: 'Teze nereden başlamalıyım?', a: '<p>Sırasıyla: (1) konu bul, (2) konuyla ilgili kaynakları oku, (3) planını çıkar, (4) bölüm bölüm yaz, (5) kaynakçanı düzenle, (6) biçimi kontrol et, (7) savunmaya hazırlan. Sol menü tam olarak bu sırayla dizildi. Ne yapacağını bilmiyorsan “Neredeyim?” sayfasındaki “Şimdi Yapman Gereken Tek Şey” kartını takip et.</p>' },
+    { cat: 'sss', q: 'Literatür taraması nasıl yapılır? (Google Scholar & YÖK Tez adım adım)', a: '<p>Literatür taraması, konunla ilgili daha önce yapılmış çalışmaları bulup okumaktır.</p><ol><li>Konunu anlatan 2–3 anahtar kelime belirle, örn. “uzaktan eğitim”, “motivasyon”.</li><li><strong>Google Scholar</strong> (scholar.google.com) sitesine gir ve anahtar kelimeleri yaz. Türkçe ve yabancı kaynaklar çıkar.</li><li><strong>YÖK Ulusal Tez Merkezi</strong> (tez.yok.gov.tr) sitesinde aynı kelimeleri aratarak Türkiye’de yazılmış tezleri bul.</li><li>Başlığı ve özeti konuna uyan çalışmaları indir ya da kaydet.</li><li>Her çalışma için birkaç cümlelik not al: kim yazmış, ne yapmış, ne bulmuş?</li><li>Bulduğun kaynakları “Kaynakça Ekle” sayfasına kaydet.</li></ol>' },
+    { cat: 'sss', q: 'İntihal / Turnitin oranı nedir, nasıl düşürülür?', a: '<p>İntihal, başkasının yazdıklarını kaynak göstermeden kendi çalışmanmış gibi kullanmaktır. Turnitin ve iThenticate gibi programlar tezini milyonlarca kaynakla karşılaştırır ve benzerlik oranını yüzde olarak verir. Okulların kabul ettiği üst sınır farklıdır; enstitünden öğren.</p><p>Oranı düşürmek için:</p><ul><li>Okuduğun bilgileri kendi cümlelerinle yeniden yaz.</li><li>Kelimesi kelimesine aldığın cümleleri tırnak içine al ve sayfa numarasıyla kaynak göster.</li><li>Kendi cümlelerinle anlattığın bilgilerin yanına da (Yazar, Yıl) ekle.</li><li>Kaynakçanın eksiksiz olduğundan emin ol.</li></ul>' },
+    { cat: 'sss', q: 'Nitel mi nicel mi seçmeliyim?', a: '<p><strong>Nicel araştırma</strong> sayılarla çalışır. Çok kişiden anket toplar, sonuçları istatistikle inceler. “Ne kadar?”, “Kaç kişi?”, “İlişki var mı?” gibi sorulara uygundur.</p><p><strong>Nitel araştırma</strong> sözlerle çalışır. Az sayıda kişiyle derinlemesine görüşme yapar, cevapları temalara ayırır. “Nasıl deneyimliyorlar?”, “Ne düşünüyorlar?” gibi sorulara uygundur.</p><p><strong>Karma yöntem</strong> ikisini birlikte kullanır. Hangisinin uygun olduğuna araştırma sorularına bakarak ve danışmanına danışarak karar ver.</p>' },
+    { cat: 'sss', q: 'Savunma jürisinde ne sorarlar?', a: '<p>Savunmada jüri, tezini anlamanı ve savunabilmeni görmek ister. Sık sorulan sorular:</p><ul><li>Neden bu konuyu seçtin?</li><li>Araştırmanın amacı ve soruları neler?</li><li>Neden bu yöntemi ve bu örneklemi seçtin?</li><li>En önemli bulgun ne, bu sonuç neden böyle çıkmış olabilir?</li><li>Çalışmanın sınırlılıkları neler?</li><li>Bu çalışma alana ne katkı sağlıyor?</li></ul><p>Sunumunu birkaç kez sesli prova et ve danışmanınla deneme savunması yap.</p>' },
+    { cat: 'sss', q: 'Danışman hocamla nasıl iletişim kurmalıyım?', a: '<p>Danışmanın, tez sürecinde sana yol gösteren hocandır. Düzenli aralıklarla kısa ve kibar e-postalarla ilerleme bildir, sorularını toplu hâlde sor ve gönderdiğin dosyalara anlaşılır isimler ver. “Sıfırdan Tez Rehberi” sayfasının altındaki hazır e-posta şablonlarını kullanabilirsin.</p>' },
+    { cat: 'sss', q: 'Tez yazarken motivasyonumu nasıl korurum?', a: '<p>Büyük hedefi küçük parçalara böl: “Bugün giriş bölümüne 300 kelime yazacağım” gibi. “Araçlar & Yedekleme” sayfasındaki zamanlayıcıyla 25 dakikalık odaklanma oturumları yap ve günlük kelime hedefini takip et. Her gün az da olsa yazmak, ara sıra çok yazmaktan daha etkilidir.</p>' },
+    { cat: 'sozluk', q: 'Danışman', a: '<p>Tez sürecinde sana rehberlik eden öğretim üyesi.</p>' },
+    { cat: 'sozluk', q: 'Literatür (alanyazın)', a: '<p>Bir konu hakkında daha önce yazılmış kitap, makale ve tezlerin tümü.</p>' },
+    { cat: 'sozluk', q: 'Problem cümlesi', a: '<p>Araştırmanın cevap aradığı temel sorun ya da soru.</p>' },
+    { cat: 'sozluk', q: 'Hipotez', a: '<p>Araştırma yapmadan önce kurduğun, test edilecek tahmin.</p>' },
+    { cat: 'sozluk', q: 'Evren ve örneklem', a: '<p>Evren, araştırma sonuçlarının geçerli olduğu tüm kişilerdir. Örneklem, bu gruptan seçip gerçekten veri topladığın kişilerdir.</p>' },
+    { cat: 'sozluk', q: 'Veri', a: '<p>Araştırmada topladığın bilgiler: anket cevapları, görüşme kayıtları, ölçümler vb.</p>' },
+    { cat: 'sozluk', q: 'Atıf', a: '<p>Bir bilgiyi kimden aldığını metin içinde kısaca göstermek, örn. (Yılmaz, 2023).</p>' },
+    { cat: 'sozluk', q: 'Kaynakça', a: '<p>Tezin sonunda, yararlandığın tüm kaynakların tam bilgileriyle yer aldığı liste.</p>' },
+    { cat: 'sozluk', q: 'İntihal', a: '<p>Başkasının fikir ya da sözlerini kaynak göstermeden kullanmak.</p>' },
+    { cat: 'sozluk', q: 'Etik kurul', a: '<p>İnsanlarla yapılan araştırmaların katılımcılara zarar vermediğini denetleyen üniversite kurulu.</p>' },
+    { cat: 'sozluk', q: 'Jüri ve savunma', a: '<p>Jüri, tezini değerlendiren hocalardan oluşan kuruldur. Savunma, tezini jüriye sunduğun ve sorularını cevapladığın toplantıdır.</p>' },
+    { cat: 'sozluk', q: 'Enstitü', a: '<p>Lisansüstü eğitimi ve tez işlemlerini yürüten üniversite birimi.</p>' },
+    { cat: 'sozluk', q: 'Özet / Abstract', a: '<p>Tezin başında yer alan, çalışmayı 150–300 kelimeyle anlatan kısa yazı. Abstract, özetin İngilizcesidir.</p>' }
+  ];
+  var guideFilter = 'all';
+
+  function renderGuide() {
+    var list = $('#faqList');
+    if (!list) return;
+    var q = ($('#guideSearch').value || '').toLocaleLowerCase('tr-TR').trim();
+    var items = GUIDE_ITEMS.filter(function (it) {
+      if (guideFilter !== 'all' && it.cat !== guideFilter) return false;
+      if (!q) return true;
+      return (it.q + ' ' + it.a.replace(/<[^>]+>/g, ' ')).toLocaleLowerCase('tr-TR').indexOf(q) >= 0;
+    });
+    list.innerHTML = items.length ? items.map(function (it) {
+      return '<details class="faq-item"><summary><span class="faq-tag">' + (it.cat === 'sozluk' ? 'Sözlük' : 'Soru') + '</span><span>' + esc(it.q) + '</span></summary><div class="faq-answer">' + it.a + '</div></details>';
+    }).join('') : '<p class="empty-note">Aramanla eşleşen bir sonuç bulunamadı. Farklı bir kelime deneyebilirsin.</p>';
+    $$('#guideFilters .chip').forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-guide-filter') === guideFilter); });
+  }
+
+  function emailTemplates() {
+    var name = state.meta.student.trim() || '[Adın Soyadın]';
+    var title = state.meta.title.trim() || '[Tez konun]';
+    var advisor = state.meta.advisor.trim() || '[Danışman Hocanın Adı]';
+    var level = LEVEL_LABELS[state.meta.level] || 'tez';
+    return [
+      { id: 'tanisma', t: 'İlk tanışma ve konu önerisi', subject: level + ' konusu hakkında görüşme talebi',
+        body: 'Sayın ' + advisor + ',\n\nBen ' + name + '. ' + level + ' sürecimde danışmanım olmanızdan büyük memnuniyet duyuyorum.\n\nTez konusu olarak "' + title + '" üzerine çalışmayı düşünüyorum. Bu konunun uygunluğu ve nasıl ilerlemem gerektiği konusunda görüşlerinizi almak isterim.\n\nUygun olduğunuz bir zamanda kısa bir görüşme yapabilir miyiz?\n\nSaygılarımla,\n' + name },
+      { id: 'taslak', t: 'Taslak gönderme', subject: level + ' taslağı – ' + name,
+        body: 'Sayın ' + advisor + ',\n\n"' + title + '" başlıklı çalışmamın [bölüm adı] bölümünün taslağını ekte gönderiyorum.\n\nÖzellikle [geri bildirim istediğin konu, örn. yöntemin uygunluğu] hakkındaki değerlendirmelerinizi rica ederim.\n\nDeğerli geri bildirimleriniz için şimdiden teşekkür ederim.\n\nSaygılarımla,\n' + name },
+      { id: 'toplanti', t: 'Toplantı talebi', subject: 'Tez çalışmam hakkında toplantı talebi',
+        body: 'Sayın ' + advisor + ',\n\nTez çalışmamda [geldiğin aşama, örn. literatür taraması] aşamasındayım ve bazı konularda görüşünüze ihtiyaç duyuyorum:\n\n1. [Soru 1]\n2. [Soru 2]\n\nBu hafta ya da önümüzdeki hafta sizin için uygun olan bir zamanda görüşebilir miyiz?\n\nİlginiz için teşekkür ederim.\n\nSaygılarımla,\n' + name }
+    ];
+  }
+
+  function renderEmails() {
+    var grid = $('#emailGrid');
+    if (!grid) return;
+    grid.innerHTML = emailTemplates().map(function (m) {
+      return '<article class="email-card"><h3>' + esc(m.t) + '</h3><p class="email-subject"><strong>Konu:</strong> ' + esc(m.subject) + '</p>' +
+        '<pre class="email-body" id="email-' + m.id + '">' + esc(m.body) + '</pre>' +
+        '<button type="button" class="btn btn-outline btn-sm" data-copy-email="' + m.id + '">E-postayı Kopyala</button></article>';
+    }).join('');
+  }
+
+
+  var SOURCE_HINTS = {
+    srcType: 'Elindeki kaynak kitap mı, dergi makalesi mi, tez mi? Seçimine göre kutular değişir.',
+    srcYear: 'Kaynağın yayımlandığı yıl. Kitapta ilk sayfalarda, makalede dergi bilgisinin yanında yazar.',
+    srcAuthors: 'Yazarın adı ve soyadı. Birden fazla yazar varsa aralarına noktalı virgül (;) koy. Yazar bir kurumsa başına “kurum:” yaz.',
+    srcTitle: 'Kitabın, makalenin ya da tezin adı. Olduğu gibi yaz.',
+    srcPublisher: 'Kitabı basan yayınevi. Kapağın içindeki ilk sayfalarda yazar.',
+    srcJournal: 'Makalenin yayımlandığı derginin adı.',
+    srcVolume: 'Derginin cilt numarası (“Cilt 48” ya da “Vol. 48”). Yazmıyorsa boş bırak.',
+    srcIssue: 'Derginin sayı numarası (“Sayı 3” ya da “No. 3”). Yazmıyorsa boş bırak.',
+    srcPages: 'Makalenin dergideki başlangıç ve bitiş sayfası, örn. 115-138.',
+    srcDoi: 'Makalenin ilk sayfasında yazan 10.xxxx/... kodu; yoksa boş bırakabilirsin.',
+    srcThesisUni: 'Tezin yapıldığı üniversite ve enstitü.',
+    srcUrl: 'Kaynağa ulaştığın internet adresi. Tarayıcının adres çubuğundan kopyalayabilirsin.',
+    srcSite: 'Web sitesinin adı, örn. TÜİK, YÖK.',
+    srcConference: 'Bildirinin sunulduğu kongre ya da sempozyumun adı.',
+    srcAccess: 'Sayfayı açtığın tarih. İsteğe bağlıdır.'
+  };
+  function addSourceHints() {
+    Object.keys(SOURCE_HINTS).forEach(function (id) {
+      var el = $('#' + id);
+      if (!el) return;
+      var label = el.closest('label');
+      if (!label) return;
+      var hint = label.querySelector('.hint');
+      if (!hint) { hint = document.createElement('small'); hint.className = 'hint'; label.appendChild(hint); }
+      hint.textContent = SOURCE_HINTS[id];
+    });
+  }
+
+  /* ---------- Başlangıç kurulumu ---------- */
+  function refreshBeginnerUI() {
+    ensureBeginnerState();
+    renderNextAction();
+    renderTopicResults();
+    renderCoach();
+    enhanceChecklist();
+    renderEmails();
+  }
+
+  function bindBeginnerEvents() {
+    ['#wizardOpenBtn', '#wizardOpenBtn2', '#wizardOpenBtn3'].forEach(function (sel) {
+      var b = $(sel); if (b) b.addEventListener('click', openWizard);
+    });
+    $('#wizardClose').addEventListener('click', function () { closeWizard(true); });
+    $('#wizardBackdrop').addEventListener('click', function (e) { if (e.target === $('#wizardBackdrop')) closeWizard(true); });
+    $('#wizardBack').addEventListener('click', function () { if (wizard.step > 0) { if (wizard.step === 4) { var n = $('#wizName'); if (n) wizard.name = n.value.trim(); } wizard.step--; renderWizard(); } });
+    $('#wizardNext').addEventListener('click', wizardNext);
+    $('#wizardSkip').addEventListener('click', function () { var n = $('#wizName'); if (n) wizard.name = n.value.trim(); finishWizard(); });
+    $('#wizardBody').addEventListener('click', function (e) {
+      var c = e.target.closest('[data-wiz-key]');
+      if (!c) return;
+      var nm = $('#wizName'); if (nm) wizard.name = nm.value.trim();
+      wizard[c.getAttribute('data-wiz-key')] = c.getAttribute('data-wiz-value');
+      renderWizard();
+    });
+    $('#wizardBody').addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' && e.target.id === 'wizName') { e.preventDefault(); wizardNext(); }
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && !$('#wizardBackdrop').hidden && !modalResolve) closeWizard(true);
+    });
+
+    $('#nextActionBtn').addEventListener('click', runNextAction);
+
+    var tools = $('#toolsNavBtn');
+    if (tools) tools.addEventListener('click', function () { showView('focus'); });
+
+    document.addEventListener('click', function (e) {
+      var g = e.target.closest('[data-goto]');
+      if (g) { showView(g.getAttribute('data-goto')); return; }
+      var ex = e.target.closest('[data-topic-example]');
+      if (ex) {
+        var item = TOPIC_EXAMPLES[Number(ex.getAttribute('data-topic-example'))];
+        $('#topicField').value = item.field; $('#topicWho').value = item.who; $('#topicCurious').value = item.curious;
+        return;
+      }
+      var ch = e.target.closest('[data-choose-topic]');
+      if (ch) { chooseTopic(Number(ch.getAttribute('data-choose-topic'))); return; }
+      var st = e.target.closest('[data-starter]');
+      if (st) { insertStarter(st.getAttribute('data-starter')); return; }
+      var ev = e.target.closest('[data-example]');
+      if (ev) {
+        var box = $('#example-' + ev.getAttribute('data-example'));
+        box.hidden = !box.hidden;
+        ev.textContent = box.hidden ? 'Örnek Gör' : 'Örneği Gizle';
+        ev.setAttribute('aria-expanded', String(!box.hidden));
+        return;
+      }
+      var gf = e.target.closest('[data-guide-filter]');
+      if (gf) { guideFilter = gf.getAttribute('data-guide-filter'); renderGuide(); return; }
+      var em = e.target.closest('[data-copy-email]');
+      if (em) {
+        var m = emailTemplates().find(function (x) { return x.id === em.getAttribute('data-copy-email'); });
+        if (m) copyWithToast('Konu: ' + m.subject + '\n\n' + m.body, 'E-posta şablonu');
+      }
+    });
+
+    var tf = $('#topicForm');
+    if (tf) tf.addEventListener('submit', function (e) {
+      e.preventDefault();
+      ensureBeginnerState();
+      var f = $('#topicField').value.trim(), w = $('#topicWho').value.trim(), c = $('#topicCurious').value.trim();
+      if (!f || !w || !c) { toast('Öneri oluşturmak için üç soruyu da cevapla.', 'error'); return; }
+      state.topic = { field: f, who: w, curious: c, ideas: generateTopicIdeas(f, w, c) };
+      saveState();
+      renderTopicResults();
+      $('#topicResultsCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      toast('Senin için 4 konu önerisi hazırlandı.', 'success');
+    });
+
+    var ds = $('#draftStarterBtn');
+    if (ds) ds.addEventListener('click', insertDraftStarter);
+    $('#chapterTitleInput').addEventListener('input', renderCoach);
+    $('#chapterList').addEventListener('click', function () { setTimeout(renderCoach, 0); });
+
+    var gs = $('#guideSearch');
+    if (gs) gs.addEventListener('input', renderGuide);
+  }
+
   /* ---------------- Başlat ---------------- */
   function init() {
     storageOK = storageAvailable();
@@ -2057,14 +2763,21 @@
     ensureDaily();
     applyTheme(currentTheme());
     renderDesignCards();
+    enhanceDesignCards();
+    renderTopicChips();
+    renderGuide();
+    addSourceHints();
     resetTimerPhase('work');
     bindEvents();
+    bindBeginnerEvents();
     renderAll();
     var initial = location.hash.replace('#', '');
     showView(VIEW_TITLES[initial] ? initial : 'dashboard', false);
     if (!storageOK) toast('Tarayıcı depolaması kullanılamıyor; değişiklikler kaydedilmeyebilir.', 'error');
     // Gün değişimini kontrol et
     setInterval(function () { ensureDaily(); if (currentView === 'focus') renderFocus(); }, 60000);
+    ensureBeginnerState();
+    if (!state.onboarding.done && !state.onboarding.dismissed && !hasUserData()) openWizard();
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
